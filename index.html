@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookmercs</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:30rem;margin:2rem auto;padding:0 1rem}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:.6rem;margin-top:.5rem}
+.item{display:flex;gap:.8rem;border:1px solid #8886;border-radius:8px;padding:.8rem;margin-top:.8rem}
+.item>div{flex:1;min-width:0}
+img{width:50px;height:75px;object-fit:cover}
+progress{width:100%}
+#hits button{display:flex;gap:.6rem;align-items:center;text-align:left}
+button.link{background:none;border:0;text-decoration:underline;opacity:.8;cursor:pointer}
+#hits button{margin:0;padding:.5rem .2rem;background:none;border:0;border-bottom:1px solid #8884;cursor:pointer}
+#hits button:hover,#hits button:focus-visible{background:#8882}
+#hits .pic{width:40px;height:60px;flex:none;background:#8883}
+#hits small{display:block;opacity:.7}
+.who,.person{display:flex;align-items:center;gap:.6rem}.person span:nth-child(2){flex:1}.person button{width:auto}
+.avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#8884;display:grid;place-items:center;flex:none}
+#loading{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:Canvas;border:1px solid #8886;border-radius:8px;padding:.6rem 1rem;text-align:center;pointer-events:none;z-index:1}
+#loading[hidden]{display:none}
+.flip{position:relative;width:48px;height:32px;margin:0 auto .3rem;border:2px solid;border-radius:3px;perspective:120px}
+.flip i{position:absolute;top:0;bottom:0;left:50%;width:50%;background:Canvas;border-left:2px solid;border-right:1px solid;transform-origin:left;animation:turn 1s ease-in-out infinite}
+@keyframes turn{to{transform:rotateY(-180deg)}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef6;--card:#fff;--ink:#1b2440;--line:#d3dbea;--accent:#3d4fc4;--on:#fff;--mark:#e8a317}
+@media(prefers-color-scheme:dark){:root{--bg:#10152a;--card:#1a2140;--ink:#edf0fb;--line:#313a62;--accent:#f2b63d;--on:#1b1a14;--mark:#f2b63d}}
+body{background:var(--bg);color:var(--ink);font-family:'Nunito Sans',system-ui,sans-serif;max-width:32rem;margin-top:1.2rem}
+h1,h2,strong{font-family:Fraunces,Georgia,serif}
+h1{font-size:2.3rem;margin:0 0 1rem;display:flex;align-items:center;gap:.6rem}
+h1::before{content:"";width:18px;height:34px;background:var(--mark);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+h2{margin:2rem 0 .3rem;font-size:1.35rem}
+input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+button{background:var(--accent);color:var(--on);border:1px solid var(--accent);border-radius:999px;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+button.link,#hits button{color:var(--ink)}
+#hits button{border-radius:0;font-weight:400}
+.item,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem;margin-top:.8rem;box-shadow:0 4px 14px #0000001a}
+summary{cursor:pointer;font-weight:700}
+.item img:not(.avatar){width:68px;height:102px;border-radius:4px 8px 8px 4px;box-shadow:3px 3px 8px #0004}
+.item strong{font-size:1.1rem}
+progress{appearance:none;height:8px;border:0;border-radius:9px;overflow:hidden;background:var(--line);margin:.5rem 0 .2rem}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--mark)}
+progress::-moz-progress-bar{background:var(--mark)}
+#list .item>div{display:flex;flex-wrap:wrap;gap:0 .4rem;align-content:start}
+#list .item>div>:nth-child(-n+4){width:100%}
+#list input{width:5rem}
+#list button{width:auto;padding:.4rem .9rem}
+#list button:last-child,.person button:last-child{background:none;color:var(--ink);border-color:var(--line)}
+#list button:last-child{margin-left:auto}
+.avatar{width:44px;height:44px;border:2px solid var(--mark)}
+#loading{background:var(--card)}.flip i{background:var(--card)}
+</style>
+<style>
+nav{display:flex;gap:.4rem;margin-bottom:.5rem}nav button{padding:.4rem}
+textarea,select{font:inherit;width:100%;box-sizing:border-box;padding:.5rem;margin-top:.5rem;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row{display:flex;gap:.6rem;align-items:center}.row>*{margin-top:0}.grow{flex:1;min-width:0}
+button.small{width:auto;padding:.3rem .8rem;margin:.4rem .4rem 0 0}
+.pop{position:fixed;top:40%;left:50%;font-size:2rem;pointer-events:none;z-index:9}
+</style>
+<style>
+nav[hidden]{display:none}
+.item{display:block}.item.person{display:flex}.person .link{flex:1;text-align:left}
+label{display:block;margin-top:.6rem}
+.item details{box-shadow:none;background:none;padding:.5rem .8rem;border-radius:12px;margin-top:.6rem}
+.row .link{margin:0;padding:.2rem}.row small{margin-left:auto;opacity:.7}
+.item>.row+.row{margin-top:.8rem;align-items:flex-start}
+#hits .item button.small{background:var(--accent);color:var(--on);border-radius:999px;border:1px solid var(--accent);font-weight:700;padding:.4rem 1rem}
+.strip{display:flex;gap:.6rem;overflow-x:auto;padding-bottom:.4rem}
+button.tile{flex:0 0 7.5rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:.6rem;font-weight:400}
+.tile img,.tile .noimg{width:70px;height:105px;object-fit:cover;border-radius:6px;overflow:hidden}.tile .noimg{background:var(--line);font-size:.75rem}
+.tile small{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile progress{width:100%}
+</style>
+</head>
+<body>
+<h1>Bookmercs</h1>
+<div id="loading" role="status" hidden><div class="flip"><i></i></div>Loading…</div>
+<form id="auth" hidden>
+<input id="email" placeholder="Email or username" required aria-label="Email or username">
+<input id="password" type="password" placeholder="Password (6+ characters)" minlength="6" required aria-label="Password">
+<button value="login">Log in</button>
+<button value="signup">Create account</button>
+</form>
+<div id="app" hidden>
+<nav id="nav"><button id="toFeed">Feed</button><button id="toMe">Me</button><button id="toFriends">Friends</button><button id="toCh">Streaks</button></nav>
+<div id="view"></div>
+<button id="logout" class="link">Log out</button>
+</div>
+<p id="msg" role="status"></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let pending=0,quiet=false;
+async function retry(url,opt={}){
+  const u=String(url),safe=u.includes('.supabase.co')&&((opt.method||'GET')==='GET'||u.includes('/auth/v1/token'));
+  if(!safe)return fetch(url,opt);
+  for(let i=0;;i++){
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),i<2?4000:10000);
+    try{return await fetch(url,{...opt,signal:stop.signal})}
+    catch(e){
+      console.warn('Attempt '+(i+1)+' failed',u.split('?')[0],e.name);
+      if(i>=2)throw e;
+    }
+    finally{clearTimeout(timer)}
+  }
+}
+async function tracked(...args){
+  if(quiet)return retry(...args);
+  pending++;$('loading').hidden=false;
+  try{return await retry(...args)}
+  finally{if(--pending===0)$('loading').hidden=true}
+}
+const db=supabase.createClient('https://myuuhlhcvsfjrpzipjle.supabase.co','sb_publishable_6iC2qzDnSiw09oA9nLL31A_zRH2IHGe',{global:{fetch:tracked}});
+const words=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)||[];
+const plain=t=>words(t).filter(w=>!['the','a','an','der','die','das'].includes(w)).join(' ');
+async function find(q){
+  const r=await tracked('https://openlibrary.org/search.json?limit=30&lang=en&fields=key,title,author_name,cover_i,first_publish_year,editions,editions.title,editions.cover_i&q='+encodeURIComponent(q));
+  if(!r.ok)throw 0;
+  return (await r.json()).docs;
+}
+function pick(docs){
+  const seen=new Set();
+  return docs.map(x=>{
+    const ed=x.editions&&x.editions.docs&&x.editions.docs[0]||{};
+    return {title:ed.title||x.title,author:(x.author_name||[])[0]||'',cover:ed.cover_i||x.cover_i||null,year:x.first_publish_year||''};
+  }).filter(x=>{
+    const k=plain(x.title)+'|'+words(x.author).pop();
+    return !seen.has(k)&&seen.add(k);
+  }).slice(0,8);
+}
+
+
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const say=t=>$('msg').textContent=t;
+const GOOGLE_KEY='AIzaSyBLRrDrWrX7hozIbanjrNYrNXqZMHZPCq0'; // paste your Google Books API key between the quotes
+const cover=c=>{const i=el('img');i.src=String(c).startsWith('http')?c:`https://covers.openlibrary.org/b/id/${c}-M.jpg`;i.alt='';return i};
+const btn=(text,fn,cls='small')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b};
+const field=(ph,type='input')=>{const i=el(type);i.placeholder=ph;i.setAttribute('aria-label',ph);return i};
+function avatar(p){const e=el(p.avatar_url?'img':'span',p.avatar_url?null:p.username[0].toUpperCase(),'avatar');if(p.avatar_url){e.src=p.avatar_url;e.alt=''}return e}
+let uid,D,view='feed',timer,seq=0,quiet2=false,open=new Set(),invite=new URLSearchParams(location.search).get('invite');
+const me=()=>D.people.get(uid),now=()=>new Date().toISOString();
+
+async function load(){
+  const {data:{session}}=await db.auth.getSession();
+  uid=session&&session.user.id;
+  $('auth').hidden=!!uid;$('app').hidden=!uid;
+  if(!uid){D=null;$('view').replaceChildren();return}
+  const q=await Promise.all([
+    db.from('friendships').select('*'),
+    db.from('books').select('*').order('updated_at',{ascending:false}),
+    db.from('comments').select('*').order('created_at'),
+    db.from('cheers').select('*'),
+    db.from('notes').select('*').order('at_percent')]);
+  const bad=q.find(r=>r.error);if(bad)return say('Could not load: '+bad.error.message);
+  const [f,books,comments,cheers,notes]=q.map(r=>r.data);
+  const ids=new Set([uid,...f.flatMap(r=>[r.requester_id,r.addressee_id]),...comments.map(c=>c.user_id)]);
+  const p=await db.from('profiles').select('*').in('id',[...ids]);
+  if(p.error)return say(p.error.message);
+  const r=await db.from('reading_days').select('*').order('day',{ascending:false}).limit(5000);
+  const ch=await db.from('challenges').select('*');
+  D={f,books,comments,cheers,notes,ch:ch.data||[],days:r.data||[],people:new Map(p.data.map(x=>[x.id,x]))};
+  say('');render();
+}
+async function run(request){
+  say('');const {error}=await request;
+  if(error){say(error.code==='23505'?'Already done or taken.':error.message);return false}
+  await load();return true;
+}
+const save=(b,changes)=>run(db.from('books').update({...changes,updated_at:now()}).eq('id',b.id));
+
+function celebrate(){
+  for(let i=0;i<28;i++){
+    const p=el('span',['🎉','📚','⭐','✨'][i%4],'pop');document.body.append(p);
+    p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.random()*400-200}px,${Math.random()*500-200}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:1600,easing:'ease-out'}).onfinish=()=>p.remove();
+  }
+}
+async function finish(b){if(await save(b,{status:'done',percent:100,finished_at:now()}))celebrate()}
+
+async function uploadAvatar(file){
+  const img=await createImageBitmap(file),size=Math.min(img.width,img.height),c=document.createElement('canvas');
+  c.width=c.height=256;
+  c.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,256,256);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),store=db.storage.from('avatars'),path=uid+'.jpg';
+  const up=await store.upload(path,blob,{upsert:true,contentType:'image/jpeg'});
+  if(up.error)return say(up.error.message);
+  await run(db.from('profiles').update({avatar_url:store.getPublicUrl(path).data.publicUrl+'?v='+Date.now()}).eq('id',uid));
+}
+function profileForm(p,button,done){
+  const box=el('div',null,'item'),name=field('Username'),pic=field('Profile picture'),goal=field('Books to read this year');
+  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:'';goal.type='number';goal.min=1;goal.value=p?p.goal:12;
+  box.append(el('label','Username'),name,el('label','Profile picture (optional)'),pic,el('label','Yearly reading goal'),goal,btn(button,async()=>{
+    const username=name.value.trim();if(!username||username.includes('@'))return say('Pick a username without @.');
+    const values={username,goal:Math.max(1,+goal.value||12)};
+    if(!await run(p?db.from('profiles').update(values).eq('id',uid):db.from('profiles').insert({id:uid,...values})))return;
+    if(pic.files[0])await uploadAvatar(pic.files[0]);
+    done();
+  }));
+  return box;
+}
+
+const cache=new Map();
+async function google(t){
+  const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&key='+GOOGLE_KEY+'&q='+encodeURIComponent(t));
+  if(!r.ok)throw 0;
+  return ((await r.json()).items||[]).map(({volumeInfo:v})=>({title:v.title,author:(v.authors||[])[0]||'',year:(v.publishedDate||'').slice(0,4),cover:null,url:v.imageLinks&&v.imageLinks.thumbnail.replace('http:','https:')}));
+}
+async function search(t){
+  if(cache.has(t))return cache.get(t);
+  let list=[],failed=false;
+  for(let i=0;i<2;i++){
+    try{list=pick(await find(t));failed=false;break}
+    catch(e){failed=true;if(i===0)await new Promise(r=>setTimeout(r,800))}
+  }
+  if((failed||list.length<3)&&GOOGLE_KEY){
+    try{
+      const seen=new Set(list.map(x=>plain(x.title)));
+      list=list.concat((await google(t)).filter(x=>!seen.has(plain(x.title)))).slice(0,8);failed=false;
+    }catch(e){}
+  }
+  if(failed)throw 0;
+  cache.set(t,list);return list;
+}
+function searchBox(){
+  const box=el('div'),q=field('Add a book: type a title'),hits=el('div'),own=btn("Can't find it? Add what I typed",()=>q.value.trim()&&choose({title:q.value.trim(),author:'',cover:null}),'link');
+  hits.id='hits';
+  function choose(x){
+    clearTimeout(timer);seq++;
+    const panel=el('div',null,'item'),status=field('Where are you with it?','select'),pct=field('How far are you? (%)'),rate=field('Rating','select'),year=el('input'),yl=el('label','I finished it this year '),extra=el('div');
+    for(const [v,t] of [['reading','I am reading it'],['want','I want to read it'],['done','I finished it']]){const o=el('option',t);o.value=v;status.append(o)}
+    for(let i=0;i<=5;i++){const o=el('option',i?'★'.repeat(i):'No rating');o.value=i||'';rate.append(o)}
+    pct.type='number';pct.min=0;pct.max=99;year.type='checkbox';year.style.width='auto';yl.append(year);
+    status.onchange=()=>extra.replaceChildren(...status.value==='reading'?[el('label','How far are you? (%)'),pct]:status.value==='done'?[rate,yl]:[]);
+    status.onchange();
+    panel.append(el('strong',x.title),el('div',x.author),status,extra,btn('Add book',async()=>{
+      const st=status.value,p=Math.round(+pct.value);
+      if(st==='reading'&&(pct.value===''||!(p>=0&&p<100)))return say('Enter how far you are, from 0 to 99.');
+      q.value='';hits.replaceChildren();
+      if(await run(db.from('books').insert({title:x.title,author:x.author,cover_id:x.cover,...(x.url&&{cover_url:x.url}),status:st,percent:st==='done'?100:st==='reading'?p:0,rating:st==='done'?+rate.value||null:null,finished_at:st==='done'&&year.checked?now():null})))say('Added '+x.title);
+    }),btn('Cancel',()=>hits.replaceChildren()));
+    hits.replaceChildren(panel);
+  }
+  q.oninput=()=>{
+    clearTimeout(timer);const n=++seq,t=q.value.trim().toLowerCase();hits.replaceChildren();say('');
+    if(t.length<3)return;
+    timer=setTimeout(async()=>{
+      try{
+        const list=await search(t);
+        if(n!==seq)return;
+        hits.replaceChildren(...list.map(x=>{
+          const b=btn('',()=>choose(x),''),pic=x.url||x.cover?cover(x.url||x.cover):el('span'),text=el('span');pic.className='pic';
+          text.append(el('strong',x.title),el('small',x.author),el('small',x.year));b.append(pic,text);return b;
+        }));
+        if(!list.length)say('No match found.');
+      }catch(e){if(n===seq)say('Book search is busy. Wait a moment and type again, or add what you typed.')}
+    },600);
+  };
+  box.append(q,hits,own);return box;
+}
+
+const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
+const prevDay=k=>new Date(Date.parse(k)-864e5).toISOString().slice(0,10);
+function streak(id,from){
+  const days=new Set(D.days.filter(x=>x.user_id===id&&x.day>=from).map(x=>x.day));
+  let k=days.has(dayKey())?dayKey():dayKey(1),n=0;
+  while(days.has(k)){n++;k=prevDay(k)}
+  return n;
+}
+function challengeView(){
+  const today=dayKey(),mine=D.days.find(x=>x.user_id===uid&&x.day===today),min=field('Minutes read today (optional)');
+  min.type='number';min.min=0;min.max=1440;min.value=mine&&mine.minutes!=null?mine.minutes:'';
+  const check=el('div',null,'item');
+  check.append(min,btn(mine?'✓ Checked in. Save minutes':'I read today',async()=>{
+    const minutes=min.value===''?null:Math.round(+min.value);
+    if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
+    if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
+  }));
+  const other=c=>c.challenger_id===uid?c.opponent_id:c.challenger_id,taken=new Set(D.ch.map(other));
+  const cards=D.ch.map(c=>{
+    const id=other(c),who=D.people.get(id),card=el('div',null,'item'),on=c.status==='accepted';
+    if(!who)return card;
+    const head=el('div',null,'row');head.append(avatar(who),el('strong',who.username,'grow'));card.append(head);
+    if(on){
+      for(const [p,label] of [[uid,'You'],[id,who.username]]){
+        const row=el('div',null,'row'),done=D.days.some(d=>d.user_id===p&&d.day===today);
+        row.append(el('span',label+(done?' ✓':''),'grow'),el('strong','🔥 '+streak(p,c.start_date)));card.append(row);
+      }
+      card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
+    }else if(c.challenger_id===uid)card.append(el('p','Waiting for them to accept.'));
+    else card.append(el('p','Challenges you to a reading streak.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
+    const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))});
+    card.append(end);return card;
+  });
+  const free=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id).filter(id=>!taken.has(id));
+  const pickFriend=field('Friend to challenge','select');
+  for(const id of free){const o=el('option',D.people.get(id).username);o.value=id;pickFriend.append(o)}
+  const invite=free.length?[pickFriend,btn('Send challenge',()=>run(db.from('challenges').insert({opponent_id:pickFriend.value})))]:[el('p','Add a friend to start a new challenge.')];
+  return [el('h2','Today'),check,el('h2','Your challenges'),...(cards.length?cards:[el('p','No challenges yet.')]),el('h2','New challenge'),...invite];
+}
+function nowReading(){
+  const row=el('div',null,'strip');
+  for(const b of D.books.filter(b=>b.status==='reading')){
+    const who=D.people.get(b.user_id),t=btn('',()=>go(b.user_id),'tile'),bar=el('progress');bar.max=100;bar.value=b.percent;
+    t.append(b.cover_url||b.cover_id?cover(b.cover_url||b.cover_id):el('span',b.title,'noimg'),el('strong',b.user_id===uid?'You':who.username),el('small',b.title),bar,el('small',b.percent+'%'));
+    row.append(t);
+  }
+  return row.children.length?row:el('p','Nobody is reading anything right now.');
+}
+function fold(key,label,...kids){
+  const d=el('details');d.open=open.has(key);d.append(el('summary',label),...kids);
+  d.ontoggle=()=>d.open?open.add(key):open.delete(key);return d;
+}
+function card(b){
+  const who=D.people.get(b.user_id),mine=b.user_id===uid,c=el('div',null,'item'),top=el('div',null,'row'),info=el('div',null,'grow');
+  const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');name.style.width='auto';
+  head.append(avatar(who),name,el('small',new Date(b.updated_at).toLocaleDateString()));
+  const state=b.status==='want'?'Wants to read':b.status==='done'?'Finished '+'★'.repeat(b.rating||0):b.percent+'% read';
+  info.append(el('strong',b.title),el('div',b.author||''),el('div',state));
+  if(b.status==='reading'){const bar=el('progress');bar.max=100;bar.value=b.percent;info.append(bar)}
+  if(b.review)info.append(el('p','“'+b.review+'”'));
+  if(b.cover_url||b.cover_id)top.append(cover(b.cover_url||b.cover_id));
+  top.append(info);c.append(head,top);
+
+  if(mine){
+    const pct=field('Percent read'),rate=field('Rating','select'),review=field('Write a review','textarea');
+    pct.type='number';pct.min=0;pct.max=100;pct.value=b.percent;review.value=b.review||'';
+    for(let i=0;i<=5;i++){const o=el('option',i?'★'.repeat(i):'No rating');o.value=i||'';rate.append(o)}
+    rate.value=b.rating||'';
+    const tools=[];
+    if(b.status==='want')tools.push(btn('Start reading',()=>save(b,{status:'reading'})));
+    if(b.status==='reading')tools.push(pct,btn('Update %',()=>{const v=Math.round(+pct.value);if(!(v>=0&&v<=100))return say('Enter 0 to 100.');v===100?finish(b):save(b,{percent:v})}),btn('Finished!',()=>finish(b)));
+    tools.push(rate,review,btn('Save review',()=>save(b,{rating:+rate.value||null,review:review.value.trim()||null})));
+    const del=btn('Remove book',()=>{if(del.textContent!=='Tap again to remove')return del.textContent='Tap again to remove';run(db.from('books').delete().eq('id',b.id))});
+    tools.push(del);c.append(fold('edit'+b.id,'Update / review',...tools));
+  }
+
+  const notes=D.notes.filter(n=>n.book_id===b.id),yours=D.books.find(x=>x.user_id===uid&&x.title===b.title);
+  const noteEls=notes.map(n=>{
+    const locked=!mine&&(!yours||yours.percent<n.at_percent),d=el('p',(n.page?'p. '+n.page:n.at_percent+'%')+': '+(locked?'🔒 Hidden until you get this far':n.body));
+    if(mine)d.append(btn('×',()=>run(db.from('notes').delete().eq('id',n.id))));return d;
+  });
+  if(mine){
+    const page=field('Page (optional)'),text=field('Note','textarea'),share=el('input'),label=el('label','Share with friends ');
+    page.type='number';share.type='checkbox';share.style.width='auto';label.append(share);
+    noteEls.push(page,text,label,btn('Add note',()=>text.value.trim()&&run(db.from('notes').insert({book_id:b.id,page:+page.value||null,at_percent:b.percent,shared:share.checked,body:text.value.trim()}))));
+  }
+  if(noteEls.length)c.append(fold('notes'+b.id,'Notes ('+notes.length+')',...noteEls));
+
+  const cheers=D.cheers.filter(x=>x.book_id===b.id),cheered=cheers.some(x=>x.user_id===uid);
+  c.append(btn((cheered?'🔥 Cheered ':'🔥 Cheer ')+cheers.length,()=>run(cheered?db.from('cheers').delete().eq('book_id',b.id).eq('user_id',uid):db.from('cheers').insert({book_id:b.id}))));
+  if(!mine&&!yours)c.append(btn('+ To-read',()=>run(db.from('books').insert({title:b.title,author:b.author,cover_id:b.cover_id,...(b.cover_url&&{cover_url:b.cover_url}),status:'want'}))));
+
+  const comments=D.comments.filter(x=>x.book_id===b.id),say2=field('Write a comment');say2.maxLength=500;
+  c.append(fold('com'+b.id,'Comments ('+comments.length+')',...comments.map(x=>{
+    const p=el('p',(D.people.get(x.user_id)?.username||'Someone')+': '+x.body);
+    if(x.user_id===uid)p.append(btn('×',()=>run(db.from('comments').delete().eq('id',x.id))));return p;
+  }),say2,btn('Post',()=>say2.value.trim()&&run(db.from('comments').insert({book_id:b.id,body:say2.value.trim()})))));
+  return c;
+}
+
+async function request(name){
+  const {data,error}=await db.from('profiles').select('id').eq('username',name.trim()).maybeSingle();
+  if(error||!data)return say('No user with that username.');
+  if(data.id===uid)return say('That is you.');
+  if(await run(db.from('friendships').insert({addressee_id:data.id}))){invite=null;render();say('Request sent.')}
+}
+function friendsView(){
+  const name=field("Friend's username"),link=field('Invite link');link.readOnly=true;link.value=location.origin+location.pathname+'?invite='+encodeURIComponent(me().username);
+  const rows=D.f.map(r=>{
+    const mine=r.requester_id===uid,id=mine?r.addressee_id:r.requester_id,who=D.people.get(id),row=el('div',null,'item person'),ok=r.status==='accepted';
+    const match=q=>q.eq('requester_id',r.requester_id).eq('addressee_id',r.addressee_id);
+    row.append(avatar(who),btn(who.username+(ok?'':mine?' (sent)':' wants to be friends'),()=>ok&&go(id),'link'));
+    if(!ok&&!mine)row.append(btn('Accept',()=>run(match(db.from('friendships').update({status:'accepted'})))));
+    const no=btn('Remove',()=>{if(no.textContent!=='Sure?')return no.textContent='Sure?';run(match(db.from('friendships').delete()))});
+    row.append(no);return row;
+  });
+  return [name,btn('Send request',()=>request(name.value)),el('p','Your invite link'),link,btn('Copy',()=>{link.select();navigator.clipboard.writeText(link.value).catch(()=>{})}),...rows];
+}
+function profileView(id){
+  const who=D.people.get(id),mine=id===uid,books=D.books.filter(b=>b.user_id===id);
+  const read=books.filter(b=>b.status==='done'&&new Date(b.finished_at).getFullYear()===new Date().getFullYear()).length;
+  const head=el('div',null,'row'),bar=el('progress');head.append(avatar(who),el('h2',who.username));bar.max=who.goal;bar.value=read;
+  const out=[head,el('div',`Yearly goal: ${read} of ${who.goal} books`),bar];
+  if(!mine){const titles=new Set(D.books.filter(b=>b.user_id===uid).map(b=>b.title)),both=books.filter(b=>titles.has(b.title));out.push(el('p','In common: '+(both.map(b=>b.title).join(', ')||'nothing yet')))}
+  if(mine){
+    out.push(fold('profile','Edit profile',profileForm(who,'Save',()=>say('Saved.'))),searchBox());
+  }
+  for(const [s,t] of [['reading','Reading'],['want','To read'],['done','Read in the past']]){
+    const list=books.filter(b=>b.status===s);if(list.length)out.push(el('h2',t),...list.map(card));
+  }
+  return out;
+}
+function go(v){view=v;say('');render();scrollTo(0,0)}
+function render(){
+  const p=me(),v=$('view');
+  $('nav').hidden=!p||!p.onboarded;
+  if(!p){v.replaceChildren(el('h2','Step 1: your profile'),profileForm(null,'Continue',render));return}
+  if(!p.onboarded){
+    const mine=D.books.filter(b=>b.user_id===uid);
+    v.replaceChildren(el('h2','Step 2: add your books'),searchBox(),...mine.map(b=>el('p','✓ '+b.title)),btn(mine.length?'Done':'Skip for now',()=>run(db.from('profiles').update({onboarded:true}).eq('id',uid))));return;
+  }
+  if(view==='challenges')v.replaceChildren(...challengeView());
+  else if(view==='friends')v.replaceChildren(...friendsView());
+  else if(view!=='feed'&&D.people.has(view))v.replaceChildren(...profileView(view));
+  else{
+    const out=[el('h2','Currently reading'),nowReading(),el('h2','Activity'),...D.books.slice(0,40).map(card)];
+    if(invite&&invite!==p.username)out.unshift(btn('Send friend request to '+invite,()=>request(invite)));
+    if(!D.books.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
+    v.replaceChildren(...out);
+  }
+}
+$('auth').onsubmit=async e=>{
+  e.preventDefault();
+  const login={email:$('email').value.trim(),password:$('password').value};
+  const signup=e.submitter&&e.submitter.value==='signup';
+  let error;
+  if(signup){
+    if(!login.email.includes('@'))return say('Enter an email address to create an account.');
+    ({error}=await db.auth.signUp(login));
+  }else if(login.email.includes('@')){
+    ({error}=await db.auth.signInWithPassword(login));
+  }else{
+    const r=await db.functions.invoke('login',{body:{username:login.email,password:login.password}});
+    if(r.error)return say(r.error.context&&r.error.context.status===401?'Wrong username or password.':'Username login is not available. Use your email.');
+    ({error}=await db.auth.setSession(r.data));
+  }
+  if(error)return say(error.message);
+  $('password').value='';view='feed';load();
+};
+$('logout').onclick=async()=>{await db.auth.signOut();open.clear();load()};
+$('toFeed').onclick=()=>go('feed');$('toMe').onclick=()=>go(uid);$('toFriends').onclick=()=>go('friends');$('toCh').onclick=()=>go('challenges');
+async function refresh(){
+  const typing=[...$('view').querySelectorAll('input:not([readonly]),textarea,select')].some(i=>i===document.activeElement||(i.type!=='number'&&i.tagName!=='SELECT'&&i.type!=='checkbox'&&i.value&&i.closest('details:not([open])')===null));
+  if(quiet||document.hidden||!D||!me()?.onboarded||typing)return;
+  quiet=true;try{await load()}finally{quiet=false}
+}
+setInterval(refresh,30000);
+document.addEventListener('visibilitychange',refresh);
+load();
+</script>
+</body>
+</html>
