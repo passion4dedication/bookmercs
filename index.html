@@ -675,17 +675,12 @@ async function uploadAvatar(file){
 }
 function profileForm(p,button,done){
   const box=el('div',null,'item'),name=field('Username'),pic=field('Profile picture'),goal=field('Books to read this year');
-  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:'';goal.type='number';goal.min=1;goal.value=p?p.goal:12;
-  box.append(el('label','Username'),name,el('label','Profile picture (optional)'),pic,el('label','Yearly reading goal'),goal,btn(button,async()=>{
-    const username=name.value.trim();if(!username||username.includes('@'))return say('Pick a username without @.');
-    const values={username,goal:Math.max(1,+goal.value||12)};
-    if(!await run(p?db.from('profiles').update(values).eq('id',uid):db.from('profiles').insert({id:uid,...values})))return;
-    if(pic.files[0])await uploadAvatar(pic.files[0]);
-    done();
-  }));
+  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:'';goal.type='number';goal.min=1;goal.max=999;goal.value=p?p.goal:12;
+  const presets=el('div',null,'solo-actions');
+  for(const n of [6,12,24,50])presets.append(btn(n+' books',()=>{goal.value=n;goal.focus()},'ghost'));
+  box.append(el('label','Username'),name,el('label','Profile picture (optional)'),pic,el('label','Yearly goal (finished books this year)'),goal,el('div','Counts books marked finished in the current calendar year. You can change this anytime.','note-preview'),presets,btn(button,async()=>{const username=name.value.trim();if(!username||username.includes('@'))return say('Pick a username without @.');const values={username,goal:Math.min(999,Math.max(1,Math.round(+goal.value||12)))};if(!await run(p?db.from('profiles').update(values).eq('id',uid):db.from('profiles').insert({id:uid,...values})))return;if(pic.files[0])await uploadAvatar(pic.files[0]);done()}));
   return box;
 }
-
 const cache=new Map();
 async function google(t){
   const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&key='+GOOGLE_KEY+'&q='+encodeURIComponent(t));
@@ -1488,3 +1483,4 @@ load();
 </script>
 </body>
 </html>
+
