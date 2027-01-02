@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8">load()
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bookmercs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -527,7 +527,7 @@ function playChime(){
   }catch{}
 }
 
-async function load(){
+async function {
   const {data:{session}}=await db.auth.getSession();
   uid=session&&session.user.id;
   $('auth').hidden=!!uid;$('app').hidden=!uid;
@@ -552,8 +552,6 @@ async function load(){
   ].filter(Boolean));
   const p=await db.from('profiles').select('*').in('id',[...ids]);
   if(p.error)return say(p.error.message);
-  const p=await db.from('profiles').select('*').in('id',[...ids]);
-  if(p.error)return say(p.error.message);
   const [r,fc]=await Promise.all([
     db.from('reading_days').select('*').order('day',{ascending:false}).limit(5000),
     ids.size?db.rpc('friend_counts',{user_ids:[...ids]}):Promise.resolve({data:[]})
@@ -566,7 +564,7 @@ async function load(){
 async function run(request){
   say('');const {error}=await request;
   if(error){say(error.code==='23505'?'Already done or taken.':error.message);return false}
-  await load();return true;
+  await ;return true;
 }
 const save=(b,changes)=>run(db.from('books').update({...changes,updated_at:now()}).eq('id',b.id));
 
@@ -1065,18 +1063,18 @@ $('auth').onsubmit=async e=>{
     ({error}=await db.auth.setSession(r.data));
   }
   if(error)return say(error.message);
-  $('password').value='';view='feed';load();
+  $('password').value='';view='feed';;
 };
-$('logout').onclick=async()=>{await db.auth.signOut();open.clear();load()};
+$('logout').onclick=async()=>{await db.auth.signOut();open.clear();};
 $('toFeed').onclick=()=>go('feed');$('toCh').onclick=()=>go('challenges');$('toFriends').onclick=()=>go('friends');$('toMe').onclick=()=>go(uid);
 async function refresh(){
   const typing=[...$('view').querySelectorAll('input:not([readonly]),textarea,select')].some(i=>i===document.activeElement||(i.type!=='number'&&i.tagName!=='SELECT'&&i.type!=='checkbox'&&i.value&&i.closest('.drawer')===null));
   if(quiet||document.hidden||!D||!me()?.onboarded||typing)return;
-  quiet=true;try{await load()}finally{quiet=false}
+  quiet=true;try{await }finally{quiet=false}
 }
 setInterval(refresh,30000);
 document.addEventListener('visibilitychange',refresh);
-load();
+;
 </script>
 </body>
 </html>
