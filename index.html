@@ -105,7 +105,7 @@ h2{
   text-transform:uppercase;
   color:var(--muted);
 }
-.sec-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:1.45rem 0 .45rem}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:1.35rem 0 .4rem}
 .sec-head h2{margin:0}
 .sec-head button.link{font-size:.78rem}
 input,textarea,select{
@@ -158,10 +158,10 @@ button.link:hover{color:var(--ink);opacity:1}
 
 nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;max-width:33rem;margin:0 auto;padding:.42rem .65rem calc(.42rem + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border-top:1px solid var(--line)}
 nav#nav[hidden]{display:none}
-nav#nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.24rem;margin:0;padding:.52rem .25rem;border-radius:14px;background:transparent;color:var(--muted);font-size:.74rem;font-weight:500;line-height:1.1}
-nav#nav button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
+nav#nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.24rem;margin:0;padding:.52rem .25rem;border-radius:14px;background:transparent;color:var(--muted);font-size:.74rem;font-weight:500;line-height:1.1;overflow:visible}
+nav#nav button svg{width:20px;height:20px;min-width:20px;min-height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
 nav#nav button.active{color:var(--mark);background:color-mix(in srgb,var(--mark) 16%,var(--surface-2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mark) 32%,transparent)}
-.badge{position:absolute;top:.28rem;right:calc(50% - 1.45rem);min-width:1.15rem;height:1.15rem;padding:0 .3rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--mark);color:var(--bg);font-size:.68rem;font-weight:700;line-height:1}
+.badge{position:absolute;top:.22rem;right:.55rem;min-width:1.15rem;height:1.15rem;padding:0 .3rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--mark);color:var(--bg);font-size:.68rem;font-weight:700;line-height:1}
 
 #notifBar{
   margin:.55rem 0 .25rem;
@@ -256,16 +256,26 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .buddy-box progress{margin:.22rem 0 0}
 .buddy-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 
-.medal-strip{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.45rem}
-.medal{display:inline-flex;align-items:center;gap:.35rem;padding:.32rem .68rem;border-radius:999px;background:var(--mark-soft);border:1px solid color-mix(in srgb,var(--mark) 35%,transparent);font-size:.78rem;font-weight:600;color:var(--ink)}
+.ch-top-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.45rem}
+.ch-top-grid .item{margin-top:0;padding:.8rem .85rem;display:flex;flex-direction:column;gap:.45rem}
+.ch-top-grid input{margin-top:0;padding:.52rem .68rem;font-size:.88rem}
+.ch-top-grid button{margin-top:auto;padding:.52rem .75rem;font-size:.82rem}
+@media(max-width:440px){.ch-top-grid{grid-template-columns:1fr}}
+
+.medal-strip{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.15rem}
+.medal{display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .58rem;border-radius:999px;background:var(--mark-soft);border:1px solid color-mix(in srgb,var(--mark) 35%,transparent);font-size:.75rem;font-weight:600;color:var(--ink)}
 .medal small{color:var(--muted);font-weight:500}
 .solo-done{opacity:.82}
-.solo-actions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.65rem}
-.solo-actions button{width:auto;margin:0;padding:.4rem .78rem;font-size:.8rem}
+.solo-actions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.55rem}
+.solo-actions button{width:auto;margin:0;padding:.38rem .74rem;font-size:.79rem}
 .solo-actions button.primary-cta{background:var(--mark);color:var(--bg)}
 
-.catalog-card{display:flex;flex-direction:column;gap:.4rem}
-.catalog-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem}
+.catalog-row{margin-top:.48rem;padding:.72rem .85rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.catalog-btn{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;margin:0;padding:0;background:transparent;color:var(--ink);text-align:left;border-radius:0}
+.catalog-btn:hover{opacity:1}
+.catalog-title{display:flex;align-items:center;gap:.45rem;font-size:.9rem;font-weight:600;min-width:0}
+.catalog-title span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalog-body{margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--line)}
 .buddy-picker{margin-top:.55rem;padding:.6rem .7rem;background:var(--surface-2);border-radius:var(--radius-md)}
 
 .banner-pop{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.92);z-index:45;padding:.9rem 1.25rem;border-radius:20px;background:var(--surface);border:2px solid var(--mark);box-shadow:0 18px 45px rgba(0,0,0,.35);text-align:center;font-weight:700;pointer-events:none}
@@ -456,10 +466,10 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 </div>
 
 <nav id="nav" hidden aria-label="Primary navigation">
-  <button id="toFeed" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Feed</span></button>
-  <button id="toCh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 3 2 0-2-1-4 0-7z"/></svg><span>Challenges</span></button>
-  <button id="toFriends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/></svg><span>Friends</span></button>
-  <button id="toMe" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Me</span></button>
+  <button id="toFeed" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Feed</span></button>
+  <button id="toCh" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a2 2 0 0 0 0 4h3M16 6h3a2 2 0 0 1 0 4h-3"/><path d="M12 13v5M8 20h8"/></svg><span>Challenges</span></button>
+  <button id="toFriends" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/></svg><span>Friends</span></button>
+  <button id="toMe" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Me</span></button>
 </nav>
 
 <p id="msg" role="status"></p>
@@ -467,7 +477,7 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null,inviteBusy=false;
+let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null,expandedCatalog=null,inviteBusy=false;
 async function retry(url,opt={}){
   const u=String(url),safe=u.includes('.supabase.co')&&((opt.method||'GET')==='GET'||u.includes('/auth/v1/token'));
   if(!safe)return fetch(url,opt);
@@ -882,7 +892,7 @@ async function launchSoloChallenge(title,preset){
 async function sendBuddyInvite(friendId,title){
   if(inviteBusy)return;
   const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
-  if(!acceptedFriends.length||!friendId)return say('Add a friend first to send a buddy invite.');
+  if(!acceptedFriends.length||!friendId)return say('Add a friend first to challenge them.');
   inviteBusy=true;
   render();
   try{
@@ -890,7 +900,7 @@ async function sendBuddyInvite(friendId,title){
     if(ok){
       buddyPickerFor=null;
       await db.from('challenge_events').insert({opponent_id:friendId,kind:'started',title});
-      say('Buddy challenge invite sent.');
+      say('Challenge sent.');
     }
   }finally{
     inviteBusy=false;
@@ -901,12 +911,14 @@ async function sendBuddyInvite(friendId,title){
 function challengeView(){
   const today=dayKey();
   const mine=D.days.find(x=>x.user_id===uid&&x.day===today);
-  const min=field('Minutes read today (optional)');
+  const min=field('Minutes read today');
   min.type='number';min.min=0;min.max=1440;min.value=mine&&mine.minutes!=null?mine.minutes:'';
-  const check=el('div',null,'item');
-  check.append(
+
+  const checkCard=el('div',null,'item');
+  checkCard.append(
+    el('strong','Today'),
     min,
-    btn(mine?'✓ Checked in · Update minutes':'I read today',async()=>{
+    btn(mine?'✓ Update min':'I read today',async()=>{
       const minutes=min.value===''?null:Math.round(+min.value);
       if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
       if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
@@ -914,18 +926,22 @@ function challengeView(){
   );
 
   const medals=(D.medals||[]).filter(m=>m.user_id===uid);
-  const medalBox=el('div',null,'item');
+  const medalCard=el('div',null,'item');
+  medalCard.append(el('strong',`Medals (${medals.length})`));
   if(medals.length){
     const strip=el('div',null,'medal-strip');
     for(const m of medals){
       const chip=el('span',null,'medal');
-      chip.append(el('span',`${m.icon} ${m.title}`),el('small',m.earned_day||''));
+      chip.append(el('span',`${m.icon} ${m.title}`));
       strip.append(chip);
     }
-    medalBox.append(el('strong','Earned medals'),strip);
+    medalCard.append(strip);
   }else{
-    medalBox.append(el('strong','Earned medals'),el('div','0 earned yet — complete a solo or buddy challenge to unlock your first medal.','note-preview'));
+    medalCard.append(el('div','0 earned yet','note-preview'));
   }
+
+  const topGrid=el('div',null,'ch-top-grid');
+  topGrid.append(medalCard,checkCard);
 
   const solo=getSolo();
   const hasDoneSolo=solo.some(x=>x.completed);
@@ -948,6 +964,7 @@ function challengeView(){
         const next=solo.map(x=>x.id===sc.id?{...x,completed:true,completed_at:today}:x);
         setSolo(next);
         await awardMedal(sc.title,preset?.medal||'🏅','solo');
+        await db.from('challenge_events').insert({kind:'completed',title:sc.title});
         render();
       },'primary-cta'));
     }
@@ -987,7 +1004,7 @@ function challengeView(){
     }else if(c.challenger_id===uid){
       card.append(el('p','Waiting for '+who.username+' to accept.'));
     }else{
-      card.append(el('p',who.username+' invited you to this challenge.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
+      card.append(el('p',who.username+' challenged you.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
     }
     const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'small ghost');
     card.append(end);
@@ -999,58 +1016,66 @@ function challengeView(){
     ?activeItems.map(x=>x.node)
     :[el('div',null,'item')];
   if(!activeItems.length){
-    activeNodes[0].replaceChildren(el('div','No active challenges yet. Pick a card below to start solo or invite a friend.','note-preview'));
+    activeNodes[0].replaceChildren(el('div','No active challenges yet. Pick one below.','note-preview'));
   }
 
   const activeHead=el('div',null,'sec-head');
-  activeHead.append(el('h2','Active challenges'));
+  activeHead.append(el('h2','Active'));
   if(hasDoneSolo){
     activeHead.append(btn('Clear finished',()=>{setSolo(solo.filter(x=>!x.completed));render()},'link'));
   }
 
   const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
   const catalogCards=CHALLENGE_PRESETS.map(pr=>{
-    const card=el('div',null,'item catalog-card');
-    const top=el('div',null,'catalog-top');
-    top.append(el('strong',`${pr.medal} ${pr.title}`),el('span',pr.horizon,'pill muted-pill'));
-    card.append(top,el('div',pr.rule,'note-preview'));
+    const openRow=expandedCatalog===pr.title;
+    const row=el('div',null,'catalog-row');
+    const toggle=el('button',null,'catalog-btn');toggle.type='button';
+    const titleWrap=el('div',null,'catalog-title');
+    titleWrap.append(el('span',pr.medal),el('span',pr.title));
+    toggle.append(titleWrap,el('span',openRow?'−':pr.horizon,'pill muted-pill'));
+    toggle.onclick=()=>{expandedCatalog=openRow?null:pr.title;if(buddyPickerFor!==pr.title)buddyPickerFor=null;render()};
+    row.append(toggle);
 
-    const acts=el('div',null,'solo-actions');
-    acts.append(btn('Start solo',()=>launchSoloChallenge(pr.title,pr),'primary-cta'));
-    if(pr.buddy){
-      acts.append(btn('Invite friend',()=>{
-        if(!acceptedFriends.length)return say('Add a friend first to send a buddy invite.');
-        buddyPickerFor=buddyPickerFor===pr.title?null:pr.title;
-        render();
-      },'ghost'));
-    }
-    card.append(acts);
-
-    if(buddyPickerFor===pr.title&&acceptedFriends.length){
-      const picker=el('div',null,'buddy-picker');
-      const sel=field('Choose a friend','select');
-      for(const id of acceptedFriends){
-        const o=el('option',D.people.get(id)?.username||'Friend');
-        o.value=id;sel.append(o);
+    if(openRow){
+      const body=el('div',null,'catalog-body');
+      body.append(el('div',pr.rule,'note-preview'));
+      const acts=el('div',null,'solo-actions');
+      acts.append(btn('Start solo',()=>launchSoloChallenge(pr.title,pr),'primary-cta'));
+      if(pr.buddy){
+        acts.append(btn('Challenge friend',()=>{
+          if(!acceptedFriends.length)return say('Add a friend first to challenge them.');
+          buddyPickerFor=buddyPickerFor===pr.title?null:pr.title;
+          render();
+        },'ghost'));
       }
-      const sendBtn=btn(inviteBusy?'Sending…':'Send invite',()=>sendBuddyInvite(sel.value,pr.title),'small primary-cta');
-      sendBtn.disabled=inviteBusy;
-      picker.append(
-        el('label','Send buddy invite to'),
-        sel,
-        sendBtn,
-        btn('Cancel',()=>{buddyPickerFor=null;render()},'small ghost')
-      );
-      card.append(picker);
+      body.append(acts);
+
+      if(buddyPickerFor===pr.title&&acceptedFriends.length){
+        const picker=el('div',null,'buddy-picker');
+        const sel=field('Choose a friend','select');
+        for(const id of acceptedFriends){
+          const o=el('option',D.people.get(id)?.username||'Friend');
+          o.value=id;sel.append(o);
+        }
+        const sendBtn=btn(inviteBusy?'Sending…':'Send challenge',()=>sendBuddyInvite(sel.value,pr.title),'small primary-cta');
+        sendBtn.disabled=inviteBusy;
+        picker.append(
+          el('label','Challenge friend'),
+          sel,
+          sendBtn,
+          btn('Cancel',()=>{buddyPickerFor=null;render()},'small ghost')
+        );
+        body.append(picker);
+      }
+      row.append(body);
     }
-    return card;
+    return row;
   });
 
   return [
+    topGrid,
     activeHead,...activeNodes,
-    el('h2','Challenge catalog'),...catalogCards,
-    el('h2','Today'),check,
-    el('h2','Medals'),medalBox
+    el('h2','Templates'),...catalogCards
   ];
 }
 
