@@ -510,9 +510,6 @@ const toggleSound=()=>{try{localStorage.setItem(soundKey(),soundOn()?'off':'on')
 const soloKey=()=>`bookmercs_solo_challenges_${uid}`;
 const getSolo=()=>{try{return JSON.parse(localStorage.getItem(soloKey())||'[]')}catch{return []}};
 const setSolo=list=>{try{localStorage.setItem(soloKey(),JSON.stringify(list))}catch{}};
-const buddyKey=()=>`bookmercs_buddy_books_${uid}`;
-const getBuddyBooks=()=>{try{return JSON.parse(localStorage.getItem(buddyKey())||'{}')}catch{return {}}};
-const setBuddyBook=(chId,title)=>{const m=getBuddyBooks();if(title)m[chId]=title;else delete m[chId];try{localStorage.setItem(buddyKey(),JSON.stringify(m))}catch{}};
 const getSeen=()=>{try{return localStorage.getItem(seenKey())||'1970-01-01T00:00:00.000Z'}catch{return '1970-01-01T00:00:00.000Z'}};
 const markAllSeen=()=>{try{localStorage.setItem(seenKey(),now())}catch{}notifExpanded=false;renderNotifBar()};
 
