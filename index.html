@@ -105,6 +105,9 @@ h2{
   text-transform:uppercase;
   color:var(--muted);
 }
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:1.45rem 0 .45rem}
+.sec-head h2{margin:0}
+.sec-head button.link{font-size:.78rem}
 input,textarea,select{
   width:100%;
   margin-top:.45rem;
@@ -130,6 +133,7 @@ button{
 }
 button:hover{opacity:.88}
 button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 button.link{
   width:auto;
@@ -262,7 +266,6 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 
 .catalog-card{display:flex;flex-direction:column;gap:.4rem}
 .catalog-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem}
-.catalog-meta{font-size:.78rem;color:var(--muted)}
 .buddy-picker{margin-top:.55rem;padding:.6rem .7rem;background:var(--surface-2);border-radius:var(--radius-md)}
 
 .banner-pop{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.92);z-index:45;padding:.9rem 1.25rem;border-radius:20px;background:var(--surface);border:2px solid var(--mark);box-shadow:0 18px 45px rgba(0,0,0,.35);text-align:center;font-weight:700;pointer-events:none}
@@ -464,7 +467,7 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null;
+let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null,inviteBusy=false;
 async function retry(url,opt={}){
   const u=String(url),safe=u.includes('.supabase.co')&&((opt.method||'GET')==='GET'||u.includes('/auth/v1/token'));
   if(!safe)return fetch(url,opt);
@@ -790,6 +793,29 @@ const CHALLENGE_PRESETS=[
   {title:'The More the Merrier',rule:'Invite a friend to a challenge or add a friend.',horizon:'Social',medal:'🎉',buddy:true}
 ];
 
+function soloProgress(title,started){
+  const today=dayKey();
+  const myDays=D.days.filter(d=>d.user_id===uid);
+  const todayRow=myDays.find(d=>d.day===today);
+  const friendsCount=D.f.filter(r=>r.status==='accepted').length;
+  if(title==='7-Day Reading Streak'){
+    const s=streak(uid,started||'1970-01-01');
+    return {label:`${Math.min(s,7)}/7 days`,ready:s>=7};
+  }
+  if(title==='20 Min Daily Sprint'){
+    const m=todayRow?.minutes||0;
+    return {label:`${Math.min(m,20)}/20 min`,ready:m>=20};
+  }
+  if(title==='First-Chapter Hook'){
+    const activeBooks=D.books.filter(b=>b.user_id===uid&&(b.status==='reading'||b.status==='done')).length;
+    return {label:`${Math.min(activeBooks,3)}/3 started`,ready:activeBooks>=3};
+  }
+  if(title==='The More the Merrier'){
+    return {label:`${Math.min(friendsCount,1)}/1 friend`,ready:friendsCount>=1};
+  }
+  return null;
+}
+
 function buddyMilestone(pctA,pctB){
   if(pctA===null||pctB===null)return null;
   if(pctA>=100&&pctB>=100)return 'Finished together';
@@ -854,13 +880,21 @@ async function launchSoloChallenge(title,preset){
 }
 
 async function sendBuddyInvite(friendId,title){
+  if(inviteBusy)return;
   const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
   if(!acceptedFriends.length||!friendId)return say('Add a friend first to send a buddy invite.');
-  const ok=await run(db.from('challenges').insert({opponent_id:friendId,title}));
-  if(ok){
-    buddyPickerFor=null;
-    await db.from('challenge_events').insert({opponent_id:friendId,kind:'started',title});
-    say('Buddy challenge invite sent.');
+  inviteBusy=true;
+  render();
+  try{
+    const ok=await run(db.from('challenges').insert({opponent_id:friendId,title}));
+    if(ok){
+      buddyPickerFor=null;
+      await db.from('challenge_events').insert({opponent_id:friendId,kind:'started',title});
+      say('Buddy challenge invite sent.');
+    }
+  }finally{
+    inviteBusy=false;
+    render();
   }
 }
 
@@ -894,14 +928,18 @@ function challengeView(){
   }
 
   const solo=getSolo();
+  const hasDoneSolo=solo.some(x=>x.completed);
   const activeItems=[];
 
   for(const sc of solo){
     const preset=CHALLENGE_PRESETS.find(pr=>pr.title===sc.title);
+    const prog=sc.completed?null:soloProgress(sc.title,sc.started);
     const card=el('div',null,'item'+(sc.completed?' solo-done':''));
     const head=el('div',null,'row');
     head.append(el('strong',(preset?preset.medal+' ':'')+sc.title,'grow'),el('span','Solo','pill muted-pill'));
     if(sc.completed)head.append(el('span','Cleared','pill'));
+    else if(prog?.ready)head.append(el('span','Ready to claim','pill'));
+    else if(prog)head.append(el('span',prog.label,'pill muted-pill'));
     card.append(head);
     card.append(el('div',preset?preset.rule:'Personal reading goal · started '+sc.started,'note-preview'));
     const acts=el('div',null,'solo-actions');
@@ -913,7 +951,7 @@ function challengeView(){
         render();
       },'primary-cta'));
     }
-    acts.append(btn('Leave',()=>{setSolo(solo.filter(x=>x.id!==sc.id));render()},'ghost'));
+    acts.append(btn(sc.completed?'Dismiss':'Leave',()=>{setSolo(solo.filter(x=>x.id!==sc.id));render()},'ghost'));
     card.append(acts);
     activeItems.push({ts:sc.completed_at||sc.started||'',node:card});
   }
@@ -959,9 +997,15 @@ function challengeView(){
   activeItems.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
   const activeNodes=activeItems.length
     ?activeItems.map(x=>x.node)
-    :[el('div',null,'item').appendChild(el('div','No active challenges yet. Pick a card below to start solo or invite a friend.','note-preview'))&&el('div',null,'item')];
+    :[el('div',null,'item')];
   if(!activeItems.length){
     activeNodes[0].replaceChildren(el('div','No active challenges yet. Pick a card below to start solo or invite a friend.','note-preview'));
+  }
+
+  const activeHead=el('div',null,'sec-head');
+  activeHead.append(el('h2','Active challenges'));
+  if(hasDoneSolo){
+    activeHead.append(btn('Clear finished',()=>{setSolo(solo.filter(x=>!x.completed));render()},'link'));
   }
 
   const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
@@ -989,10 +1033,12 @@ function challengeView(){
         const o=el('option',D.people.get(id)?.username||'Friend');
         o.value=id;sel.append(o);
       }
+      const sendBtn=btn(inviteBusy?'Sending…':'Send invite',()=>sendBuddyInvite(sel.value,pr.title),'small primary-cta');
+      sendBtn.disabled=inviteBusy;
       picker.append(
         el('label','Send buddy invite to'),
         sel,
-        btn('Send invite',()=>sendBuddyInvite(sel.value,pr.title),'small primary-cta'),
+        sendBtn,
         btn('Cancel',()=>{buddyPickerFor=null;render()},'small ghost')
       );
       card.append(picker);
@@ -1001,7 +1047,7 @@ function challengeView(){
   });
 
   return [
-    el('h2','Active challenges'),...activeNodes,
+    activeHead,...activeNodes,
     el('h2','Challenge catalog'),...catalogCards,
     el('h2','Today'),check,
     el('h2','Medals'),medalBox
