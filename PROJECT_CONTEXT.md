@@ -1,142 +1,46 @@
-# \# Bookmercs — Project Context
-
-# 
-
-# \## Project
-
-# Bookmercs is a social reading progress tracking app.
-
-# 
-
-# \## Owner
-
-# Beginner developer. Explain technical changes clearly. Avoid unnecessary complexity.
-
-# 
-
-# \## Technology
-
-# \- Frontend: HTML, CSS and JavaScript in `index.html`.
-
-# \- Hosting: GitHub Pages (`passion4dedication/bookmercs`).
-
-# \- Backend: Supabase.
-
-# \- Authentication: Supabase Auth with username-based login through an Edge Function.
-
-# \- Database: PostgreSQL with Supabase Row Level Security.
-
-# 
-
-# \## Repository Layout
-
-# Keep the repo small. Add a file when it has a job. Do not add files just to organize.
-
-# \- `index.html` — the app.
-
-# \- `docs/database.sql` — schema reference, including upgrades. Do not re-run the whole file on the live database.
-
-# \- `PROJECT\_CONTEXT.md` — AI collaboration instructions and project state.
-
-# 
-
-# \## Development rules
-
-# \- GitHub repository is the source of truth (`main` latest confirmed push: `a527463`).
-
-# \- Always inspect existing code before modifying it.
-
-# \- Preserve existing functionality unless explicitly asked to change it.
-
-# \- Never overwrite production database data.
-
-# \- Never run initial database setup scripts against an existing database.
-
-# \- Keep database changes in version-controlled migrations when adding new schema deltas.
-
-# \- Make small, independent changes.
-
-# \- Test changes before delivering files.
-
-# \- Explain exactly which files changed.
-
-# \- Never invent completed features or claim untested functionality works.
-
-# 
-
-# \## Design direction
-
-# \- High-quality Apple-inspired UI.
-
-# \- Minimalist, polished and responsive.
-
-# \- Consistent typography, spacing and interactions.
-
-# \- Avoid generic dashboard styling.
-
-# \- Prioritize usability on mobile and desktop.
-
-# 
-
-# \## AI collaboration rules
-
-# \- No dependency on a particular AI provider.
-
-# \- Keep documentation understandable to any coding assistant.
-
-# \- Record important architectural decisions.
-
-# \- Maintain a clear outstanding tasks list.
-
-# \- Provide concise handoffs when changing assistants.
-
-# \- Never assume previous chat history is available.
-
-# \- Do not ask for diff reviews or commit approvals unless blocked.
-
-# \- Token-efficient `index.html` workflow: read only relevant line ranges/slices instead of full-file dumps, batch related UI + JS edits in one pass, and patch via small file-backed scripts (UTF-8 without BOM, anchor/block matching, syntax/diff checks) instead of giant inline PowerShell replacements.
-
-# 
-
-# \## Current development priorities
-
-# \- Run Upgrade 6 in the Supabase SQL editor (bottom of `docs/database.sql` only), then implement and verify the private challenges flow (`challengeView`, requests/acceptance, `chCount` badge sync).
-
-# \- Restore/verify stacked SVG icons in `#nav` (preserving active pill, `.badge` counters `toFriends` and `toCh`, and `max-width: 33rem`).
-
-# \- Mirror `.noimg` colored title-plate fallback on feed activity cards when a book has no cover.
-
-# \- Upgrade book cover lookup with a stronger fallback chain / caching (e.g., ISBN -> Open Library -> Google Books -> stored `cover\_url`).
-
-# \- Testing on a phone: feed, streaks, notifications, log out.
-
-# 
-
-# \## Current bugs
-
-# \- Add confirmed bugs here.
-
-# 
-
-# \## Decisions
-
-# \- 2027-01-02: UI follows the dark mobile mockup. Bottom tab bar (centered `33rem` max-width, stacked SVG icons, active pill, badges) plus the top segmented control. Books with no cover get a colored title plate, not a blank box (`Reading Now` `.noimg` plate accepted as-is unless layout regressions appear).
-
-# \- Challenges are already private to the two people in them. There is no public leaderboard.
-
-# \- Spoiler text for shared notes is enforced in Upgrade 6, not only in the browser. Matching is by exact book title, same as the app.
-
-# 
-
-# \## Completed work
-
-# \- 2027-01-01: Pruned repo to core files; deployed latest functions and migrations (including Upgrade 5).
-
-# \- 2027-01-02: Mockup UI pass on `index.html` (`🔥 Cheer`, card overflow drawer, and `47a8ac8..a527463` pushed to `main`). Upgrade 6 written, not applied to the live database.
-
-# 
-
-# \## Last updated
-
-# 2027-01-02
-
+# Bookmercs: project context
+
+Social reading tracker for friends. This file is for any AI assistant. Assume no earlier chat history.
+
+## Owner
+Coding beginner. Wants short replies, simple steps and careful use of tokens.
+
+## Stack
+- `index.html`: the whole app (HTML, CSS, JavaScript).
+- `docs/database.sql`: database record, including upgrades. Never run the whole file on the live project.
+- Hosting: GitHub Pages, repo `passion4dedication/bookmercs`, branch `main`. Live: https://passion4dedication.github.io/bookmercs/
+- Backend: Supabase free plan (Auth, Postgres with row level security, `avatars` storage).
+- Username login: Supabase Edge Function `login` with "Verify JWT" off. Code is in `login-function.ts`.
+- Book search: Open Library, with Google Books as backup.
+- Keys in `index.html` are public ones (Supabase publishable key, restricted Google key). Never add a secret or service_role key.
+
+## Workflow
+1. Ask before starting big work, including tasks in a pasted handover note.
+2. Start from the latest `main`. Read only the parts you are changing.
+3. Make small changes and keep existing features working.
+4. Check UI changes with phone-sized screenshots and made-up data.
+5. Deliver the complete file under its usual name. No numbered copies.
+6. New SQL goes in `run-this.sql` (same name every time) with only the new code, and is also added to `docs/database.sql`.
+7. Reply briefly: what changed, what was not tested, what the owner does next.
+8. The owner replaces the file in the local `bookmercs` folder and runs in PowerShell there:
+
+       git add <changed files>
+       git commit -m "Short description"
+       git pull --rebase
+       git push
+
+## Features
+- Sign-up with username, optional picture and yearly goal, then adding first books. Login by email or username.
+- Shelves: reading (percent), want to read, read in the past.
+- Adding a book: big "I want to read" and "I'm reading" buttons, smaller "already finished".
+- Feed: Reading Now strip and activity with relative times (date after a week). Want-to-read entries show no progress.
+- Friends and invite links, cheers, comments, ratings, reviews, notes with spoiler hiding.
+- Private 1-on-1 streak challenges that must be accepted. No public leaderboard.
+- Notifications, bottom nav with icons and badges.
+
+## Design
+Apple-inspired, minimal, polished, responsive. Large, easy-to-tap buttons.
+
+## Not yet confirmed
+- Whether Upgrade 6 (end of `docs/database.sql`) has been run in Supabase.
+- The latest features have not been fully tested with real accounts.
