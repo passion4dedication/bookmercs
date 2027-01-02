@@ -790,14 +790,11 @@ function card(b){
   let redraw=null;
   const openTab=key=>{
     if(open.has(key))open.delete(key);
-    else{open.delete('edit'+b.id);open.delete('notes'+b.id);open.delete('com'+b.id);open.add(key)}
+    else{['edit','notes','com','more'].forEach(k=>open.delete(k+b.id));open.add(key)}
     if(redraw)redraw();
   };
 
-  if(mine)actions.append(btn('Edit',()=>openTab('edit'+b.id),''));
-  actions.append(btn('Notes'+(notes.length?' '+notes.length:''),()=>openTab('notes'+b.id),''));
-  actions.append(btn('Comments'+(comments.length?' '+comments.length:''),()=>openTab('com'+b.id),''));
-  if(!mine&&!yours)actions.append(btn('+ List',()=>run(db.from('books').insert({title:b.title,author:b.author,cover_id:b.cover_id,...(b.cover_url&&{cover_url:b.cover_url}),status:'want'})),''));
+  actions.append(btn('Notes'+(notes.length?' '+notes.length:''),()=>openTab('notes'+b.id),''),btn('Comments'+(comments.length?' '+comments.length:''),()=>openTab('com'+b.id),''),btn('...',()=>openTab('more'+b.id),''));
   c.append(actions);
 
   redraw=()=>{
@@ -836,6 +833,12 @@ function card(b){
       });
       const say2=field('Write a comment');say2.maxLength=500;
       kids.push(say2,btn('Post',()=>say2.value.trim()&&run(db.from('comments').insert({book_id:b.id,body:say2.value.trim()}))));
+      const d=el('div',null,'drawer');d.append(...kids);c.append(d);
+    }else if(open.has('more'+b.id)){
+      const kids=[];
+      if(mine)kids.push(btn('Edit book',()=>openTab('edit'+b.id)));
+      if(!mine&&!yours)kids.push(btn('+ List',()=>run(db.from('books').insert({title:b.title,author:b.author,cover_id:b.cover_id,...(b.cover_url&&{cover_url:b.cover_url}),status:'want'}))));
+      if(mine){const del=btn('Remove',()=>{if(del.textContent!=='Tap again')return del.textContent='Tap again';run(db.from('books').delete().eq('id',b.id))},'small ghost');kids.push(del)}
       const d=el('div',null,'drawer');d.append(...kids);c.append(d);
     }
   };
