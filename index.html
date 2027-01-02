@@ -228,7 +228,7 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .row>*{margin-top:0}
 .row .link{color:var(--ink)}
 .row small{margin-left:auto;color:var(--muted);font-size:.76rem}
-.item>.row+.row{margin-top:.78rem;align-items:flex-start}
+.item>.row+.row{margin-top:.55rem;align-items:center}
 .grow{flex:1;min-width:0}
 
 .meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin-top:.22rem;font-size:.82rem;color:var(--muted)}
@@ -266,8 +266,8 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .medal{display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .58rem;border-radius:999px;background:var(--mark-soft);border:1px solid color-mix(in srgb,var(--mark) 35%,transparent);font-size:.75rem;font-weight:600;color:var(--ink)}
 .medal small{color:var(--muted);font-weight:500}
 .solo-done{opacity:.82}
-.solo-actions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.55rem}
-.solo-actions button{width:auto;margin:0;padding:.38rem .74rem;font-size:.79rem}
+.solo-actions{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.65rem}
+.solo-actions button{width:auto;margin:0;padding:.42rem .82rem;font-size:.8rem}
 .solo-actions button.primary-cta{background:var(--mark);color:var(--bg)}
 
 .catalog-row{margin-top:.48rem;padding:.72rem .85rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
@@ -276,7 +276,11 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .catalog-title{display:flex;align-items:center;gap:.45rem;font-size:.9rem;font-weight:600;min-width:0}
 .catalog-title span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .catalog-body{margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--line)}
-.buddy-picker{margin-top:.55rem;padding:.6rem .7rem;background:var(--surface-2);border-radius:var(--radius-md)}
+.buddy-picker{margin-top:.65rem;padding:.75rem .8rem;background:var(--surface-2);border-radius:var(--radius-md);display:flex;flex-direction:column;gap:.55rem}
+.picker-group{display:flex;flex-direction:column;gap:.35rem}
+.picker-group strong{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.picker-check{display:flex;align-items:center;gap:.5rem;margin:0;padding:.2rem 0;font-size:.86rem;font-weight:500;color:var(--ink);cursor:pointer}
+.picker-check input[type="checkbox"]{width:auto;margin:0;flex:none;accent-color:var(--mark)}
 
 .banner-pop{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.92);z-index:45;padding:.9rem 1.25rem;border-radius:20px;background:var(--surface);border:2px solid var(--mark);box-shadow:0 18px 45px rgba(0,0,0,.35);text-align:center;font-weight:700;pointer-events:none}
 .banner-pop small{display:block;margin-top:.2rem;color:var(--muted);font-weight:500}
@@ -790,7 +794,7 @@ function renderNotifBar(){
 }
 
 const CHALLENGE_PRESETS=[
-  {title:'7-Day Reading Streak',rule:'Check in on reading_days for 7 days in a row.',horizon:'7 days',medal:'🥇',buddy:true},
+  {title:'7-Day Reading Streak',rule:'Check in on your reading log for 7 days in a row.',horizon:'7 days',medal:'🥇',buddy:true},
   {title:'20 Min Daily Sprint',rule:'Log at least 20 minutes of reading today.',horizon:'Daily',medal:'⚡',buddy:true},
   {title:'Buddy Read Finish',rule:'Both readers pick the same book and reach 100%.',horizon:'1 book',medal:'🤝',buddy:true},
   {title:'Genre Explorer',rule:'Finish 1 book outside your usual genre.',horizon:'1 book',medal:'🧭',buddy:true},
@@ -1001,23 +1005,34 @@ function challengeView(){
       card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
       const buddySec=buddyReadSection(c,id,who);
       if(buddySec)card.append(buddySec);
+      const acts=el('div',null,'solo-actions');
       if(!c.completed_at){
-        card.append(btn('🏆 Mark complete',async()=>{
+        acts.append(btn('🏆 Mark complete',async()=>{
           const label=c.title||c.book_title||'Buddy Challenge';
           const ok=await run(db.from('challenges').update({completed_at:now()}).eq('id',c.id));
           if(!ok)return;
           await db.from('challenge_events').insert({opponent_id:id,kind:'completed',title:label});
           await awardMedal(`Buddy Win: ${label}`,'🏆','buddy',c.id);
           celebrateBuddyFinish(label,who.username);
-        },'small primary-cta'));
+        },'primary-cta'));
       }
+      const end=btn('End challenge',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'ghost');
+      acts.append(end);
+      card.append(acts);
     }else if(c.challenger_id===uid){
       card.append(el('p','Waiting for '+who.username+' to accept.'));
+      const acts=el('div',null,'solo-actions');
+      const end=btn('Cancel',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'ghost');
+      acts.append(end);
+      card.append(acts);
     }else{
-      card.append(el('p',who.username+' challenged you.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
+      card.append(el('p',who.username+' challenged you.'));
+      const acts=el('div',null,'solo-actions');
+      acts.append(btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id)),'primary-cta'));
+      const end=btn('Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'ghost');
+      acts.append(end);
+      card.append(acts);
     }
-    const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'small ghost');
-    card.append(end);
     activeItems.push({ts:c.completed_at||c.start_date||'',node:card});
   }
 
@@ -1062,30 +1077,35 @@ function challengeView(){
 
       if(buddyPickerFor===pr.title&&acceptedFriends.length){
         const picker=el('div',null,'buddy-picker');
-        const friendChecks=acceptedFriends.map((id,idx)=>{
-          const lbl=el('label','row');lbl.style.gap='.45rem';lbl.style.marginTop='.25rem';
-          const cb=el('input');cb.type='checkbox';cb.value=id;cb.checked=idx===0;cb.style.width='auto';cb.style.marginTop='0';
+        const friendGroup=el('div',null,'picker-group');
+        friendGroup.append(el('strong','Friends'));
+        const friendInputs=acceptedFriends.map((id,idx)=>{
+          const lbl=el('label',null,'picker-check');
+          const cb=el('input');cb.type='checkbox';cb.value=id;cb.checked=idx===0;
           lbl.append(cb,el('span',D.people.get(id)?.username||'Friend'));
+          friendGroup.append(lbl);
           return cb;
         });
-        const titleChecks=CHALLENGE_PRESETS.filter(x=>x.buddy).map(x=>{
-          const lbl=el('label','row');lbl.style.gap='.45rem';lbl.style.marginTop='.25rem';
-          const cb=el('input');cb.type='checkbox';cb.value=x.title;cb.checked=x.title===pr.title;cb.style.width='auto';cb.style.marginTop='0';
+
+        const titleGroup=el('div',null,'picker-group');
+        titleGroup.append(el('strong','Challenges'));
+        const titleInputs=CHALLENGE_PRESETS.filter(x=>x.buddy).map(x=>{
+          const lbl=el('label',null,'picker-check');
+          const cb=el('input');cb.type='checkbox';cb.value=x.title;cb.checked=x.title===pr.title;
           lbl.append(cb,el('span',`${x.medal} ${x.title}`));
+          titleGroup.append(lbl);
           return cb;
         });
+
         const sendBtn=btn(inviteBusy?'Sending…':'Send selected',()=>{
-          const fIds=friendChecks.filter(c=>c.checked).map(c=>c.value);
-          const tList=titleChecks.filter(c=>c.checked).map(c=>c.value);
+          const fIds=friendInputs.filter(c=>c.checked).map(c=>c.value);
+          const tList=titleInputs.filter(c=>c.checked).map(c=>c.value);
           sendBuddyChallenges(fIds,tList);
-        },'small primary-cta');
+        },'primary-cta');
         sendBtn.disabled=inviteBusy;
-        picker.append(
-          el('strong','Friends'),...friendChecks,
-          el('strong','Challenges'),...titleChecks,
-          sendBtn,
-          btn('Cancel',()=>{buddyPickerFor=null;render()},'small ghost')
-        );
+        const pickerActs=el('div',null,'solo-actions');
+        pickerActs.append(sendBtn,btn('Cancel',()=>{buddyPickerFor=null;render()},'ghost'));
+        picker.append(friendGroup,titleGroup,pickerActs);
         body.append(picker);
       }
       row.append(body);
