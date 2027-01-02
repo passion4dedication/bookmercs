@@ -347,6 +347,8 @@ button.tiny-x{width:auto;margin:0 0 0 .4rem;padding:.08rem .4rem;font-size:.74re
 .strip::-webkit-scrollbar{display:none}
 button.tile{
   flex:0 0 7.3rem;
+  min-width:0;
+  overflow:hidden;
   margin:0;
   padding:.55rem;
   display:flex;
@@ -364,6 +366,12 @@ button.tile{
   display:flex;
   align-items:center;
   justify-content:center;
+  min-width:0;
+  padding:.35rem;
+  font-size:.7rem;
+  line-height:1.2;
+  text-align:center;
+  word-break:break-word;
   padding:.45rem;
   background:linear-gradient(160deg,var(--surface-2),var(--surface));
   border:1px solid var(--line);
