@@ -464,6 +464,15 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 .shelf-tabs button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink)}
 #view button:not(.dots *){min-height:40px!important}
 .top-meta[hidden]{display:none!important}
+
+.dl-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.45rem}
+.dl-link{display:inline-flex;align-items:center;gap:.3rem;padding:.4rem .78rem;border-radius:999px;background:var(--mark);color:var(--bg);font-size:.8rem;font-weight:700;text-decoration:none}
+.dl-link:hover{opacity:.88}
+.dl-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.24rem .6rem;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:.78rem;font-weight:600}
+.dl-chip button{width:auto;min-height:auto!important;margin:0;padding:0 .2rem;background:transparent;color:var(--muted);font-size:.9rem;line-height:1}
+.domain-add{display:flex;gap:.4rem;margin-top:.45rem}
+.domain-add input{margin-top:0;flex:1}
+.domain-add button{width:auto;margin-top:0;padding:.55rem .9rem;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1256,6 +1265,123 @@ function medalEventCard(m){
   return item;
 }
 
+
+const DOMAIN_LIST_KEY='bookmercs_domain_lists_v1';
+const BOOK_DL_KEY=()=>`bookmercs_downloads_${uid}`;
+const DEFAULT_DOMAIN_LISTS={
+  allow:['gutenberg.org','archive.org','librivox.org','standardebooks.org','wikisource.org'],
+  block:['z-library.sk','z-lib.id','singlelogin.re','libgen.rs','library.lol','annas-archive.org','sci-hub.se','oceanofpdf.com']
+};
+const normDomain=raw=>String(raw||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^\*\./,'');
+function getDomainLists(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(DOMAIN_LIST_KEY)||'null');
+    return {
+      allow:Array.isArray(saved?.allow)?saved.allow.map(normDomain).filter(Boolean):[...DEFAULT_DOMAIN_LISTS.allow],
+      block:Array.isArray(saved?.block)?saved.block.map(normDomain).filter(Boolean):[...DEFAULT_DOMAIN_LISTS.block]
+    };
+  }catch{return {allow:[...DEFAULT_DOMAIN_LISTS.allow],block:[...DEFAULT_DOMAIN_LISTS.block]}}
+}
+function saveDomainLists(lists){
+  try{
+    localStorage.setItem(DOMAIN_LIST_KEY,JSON.stringify({
+      allow:[...new Set(lists.allow.map(normDomain).filter(Boolean))],
+      block:[...new Set(lists.block.map(normDomain).filter(Boolean))]
+    }));
+  }catch{}
+}
+function addDomain(listName,rawDomain){
+  const host=normDomain(rawDomain);
+  if(!host||!host.includes('.'))return false;
+  const lists=getDomainLists(),other=listName==='allow'?'block':'allow';
+  lists[other]=lists[other].filter(d=>d!==host);
+  if(!lists[listName].includes(host))lists[listName].push(host);
+  saveDomainLists(lists);
+  return true;
+}
+function removeDomain(listName,domain){
+  const host=normDomain(domain),lists=getDomainLists();
+  lists[listName]=lists[listName].filter(d=>d!==host);
+  saveDomainLists(lists);
+}
+const matchesDomain=(host,list)=>list.some(d=>host===d||host.endsWith('.'+d));
+function isSafeDownloadUrl(rawUrl){
+  let u;try{u=new URL(String(rawUrl||'').trim())}catch{return false}
+  if(u.protocol!=='https:')return false;
+  const host=u.hostname.toLowerCase(),{allow,block}=getDomainLists();
+  if(matchesDomain(host,block))return false;
+  return matchesDomain(host,allow);
+}
+function getBookDownloads(bookId){
+  try{
+    const map=JSON.parse(localStorage.getItem(BOOK_DL_KEY())||'{}');
+    return Array.isArray(map[bookId])?map[bookId]:[];
+  }catch{return []}
+}
+function setBookDownloads(bookId,list){
+  try{
+    const map=JSON.parse(localStorage.getItem(BOOK_DL_KEY())||'{}');
+    map[bookId]=list;
+    localStorage.setItem(BOOK_DL_KEY(),JSON.stringify(map));
+  }catch{}
+}
+async function lookupPublicDownloads(title,author=''){
+  const q=encodeURIComponent(`${title} ${author}`.trim()),results=[];
+  try{
+    const r=await fetch(`https://gutendex.com/books/?search=${q}`);
+    if(r.ok){
+      const data=await r.json();
+      for(const item of (data.results||[]).slice(0,3)){
+        const f=item.formats||{};
+        if(f['application/epub+zip']&&isSafeDownloadUrl(f['application/epub+zip']))results.push({format:'epub',source:'Gutenberg',url:f['application/epub+zip']});
+        if(f['application/pdf']&&isSafeDownloadUrl(f['application/pdf']))results.push({format:'pdf',source:'Gutenberg',url:f['application/pdf']});
+      }
+    }
+  }catch{}
+  try{
+    const r=await fetch(`https://archive.org/advancedsearch.php?q=${q}&output=json&rows=3`);
+    if(r.ok){
+      const docs=(await r.json()).response?.docs||[];
+      for(const d of docs){
+        if(!d.identifier)continue;
+        const url=`https://archive.org/download/${encodeURIComponent(d.identifier)}`;
+        if(isSafeDownloadUrl(url))results.push({format:'pdf',source:'Archive.org',url});
+      }
+    }
+  }catch{}
+  const seen=new Set();
+  return results.filter(x=>isSafeDownloadUrl(x.url)&&!seen.has(x.url)&&seen.add(x.url));
+}
+function domainSettingsBox(){
+  const box=el('div',null,'item');
+  const draw=()=>{
+    const lists=getDomainLists();
+    box.replaceChildren(el('strong','Download sources'));
+    for(const [key,label] of [['allow','Allowed sources'],['block','Blocked domains']]){
+      box.append(el('label',label));
+      const chips=el('div',null,'dl-row');
+      for(const d of lists[key]){
+        const chip=el('span',d,'dl-chip');
+        const x=el('button','×');x.type='button';x.setAttribute('aria-label','Remove '+d);
+        x.onclick=()=>{removeDomain(key,d);draw();render()};
+        chip.append(x);chips.append(chip);
+      }
+      if(!lists[key].length)chips.append(el('small','None','note-preview'));
+      const row=el('div',null,'domain-add');
+      const inp=field('example.org');
+      const add=btn('Add',()=>{
+        if(!addDomain(key,inp.value))return say('Enter a valid domain like example.org');
+        inp.value='';draw();render();say('Updated '+label.toLowerCase()+'.');
+      },'small ghost');
+      row.append(inp,add);
+      box.append(chips,row);
+    }
+    box.append(btn('Reset defaults',()=>{saveDomainLists(DEFAULT_DOMAIN_LISTS);draw();render();say('Reset domain lists.')},'link'));
+  };
+  draw();
+  return box;
+}
+
 function card(b){
   const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'+(b.status==='done'?' finished-pop':'')),top=el('div',null,'row'),info=el('div',null,'grow');
   const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');
@@ -1294,12 +1420,22 @@ function card(b){
   let redraw=null;
   const openTab=key=>{
     if(open.has(key))open.delete(key);
-    else{['edit','notes','com','more'].forEach(k=>open.delete(k+b.id));open.add(key)}
+    else{['edit','notes','com','more','dl'].forEach(k=>open.delete(k+b.id));open.add(key)}
     if(redraw)redraw();
   };
 
   if(mine&&b.status==='done'){
     actions.append(btn(b.review?'Edit review':'Write review',()=>openTab('edit'+b.id),'primary-cta'));
+  }
+  const safeDls=b.status==='want'?getBookDownloads(b.id).filter(d=>isSafeDownloadUrl(d.url)):[];
+  if(b.status==='want'){
+    if(safeDls.length===1){
+      const a=el('a','⬇ '+safeDls[0].format.toUpperCase(),'dl-link');
+      a.href=safeDls[0].url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('download','');
+      actions.append(a);
+    }else{
+      actions.append(btn(safeDls.length?'⬇ Download ('+safeDls.length+')':'⬇ Download',()=>openTab('dl'+b.id),safeDls.length?'primary-cta':''));
+    }
   }
   actions.append(
     btn('Notes'+(notes.length?' '+notes.length:''),()=>openTab('notes'+b.id),''),
@@ -1345,6 +1481,53 @@ function card(b){
       const say2=field('Write a comment');say2.maxLength=500;
       kids.push(say2,btn('Post',()=>say2.value.trim()&&run(db.from('comments').insert({book_id:b.id,body:say2.value.trim()}))));
       const d=el('div',null,'drawer');d.append(...kids);c.append(d);
+    }else if(open.has('dl'+b.id)&&b.status==='want'){
+      const d=el('div',null,'drawer');
+      const saved=getBookDownloads(b.id);
+      const valid=saved.filter(x=>isSafeDownloadUrl(x.url));
+      if(valid.length){
+        const row=el('div',null,'dl-row');
+        for(const x of valid){
+          const a=el('a',`⬇ ${x.format.toUpperCase()} · ${x.source||'Link'}`,'dl-link');
+          a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('download','');
+          row.append(a);
+          if(mine){
+            row.append(btn('×',()=>{setBookDownloads(b.id,saved.filter(i=>i.url!==x.url));redraw();render()},'tiny-x'));
+          }
+        }
+        d.append(row);
+      }else{
+        d.append(el('p','No allowed download links saved yet.'));
+      }
+      if(mine){
+        const foundBox=el('div');
+        const findBtn=btn('Find legal copies',async()=>{
+          findBtn.disabled=true;findBtn.textContent='Searching…';
+          const hits=await lookupPublicDownloads(b.title,b.author||'');
+          findBtn.disabled=false;findBtn.textContent='Find legal copies';
+          if(!hits.length)return foundBox.replaceChildren(el('p','No matches found on allowed sources.'));
+          foundBox.replaceChildren(...hits.map(h=>btn(`+ Save ${h.format.toUpperCase()} (${h.source})`,()=>{
+            const cur=getBookDownloads(b.id);
+            if(!cur.some(i=>i.url===h.url))setBookDownloads(b.id,[...cur,h]);
+            redraw();render();say('Saved '+h.format.toUpperCase()+' link.');
+          },'small ghost')));
+        },'small ghost');
+        const fmt=field('Format','select');
+        for(const [v,lbl] of [['epub','EPUB'],['pdf','PDF'],['audio','Audiobook']]){
+          const o=el('option',lbl);o.value=v;fmt.append(o);
+        }
+        const urlIn=field('https:// download URL');
+        const addBtn=btn('Save link',()=>{
+          const u=urlIn.value.trim();
+          if(!isSafeDownloadUrl(u))return say('Blocked or invalid URL (must be https:// on an allowed domain).');
+          const cur=getBookDownloads(b.id);
+          let host='';try{host=new URL(u).hostname.replace(/^www\./,'')}catch{}
+          if(!cur.some(i=>i.url===u))setBookDownloads(b.id,[...cur,{format:fmt.value,source:host,url:u}]);
+          urlIn.value='';redraw();render();say('Saved download link.');
+        });
+        d.append(findBtn,foundBox,fmt,urlIn,addBtn);
+      }
+      c.append(d);
     }else if(open.has('more'+b.id)){
       const kids=[];
       if(mine)kids.push(btn('Edit book',()=>openTab('edit'+b.id)));
@@ -1448,7 +1631,7 @@ function profileView(id){
     const soundBtn=btn(soundOn()?'Sound: On':'Sound: Off',toggleSound,'small ghost');
     editBox.hidden=!open.has('profile');
     editBox.append(profileForm(who,'Save',()=>{open.delete('profile');editBox.hidden=true;say('Saved.')}));
-    out.push(toggle,soundBtn,editBox,monthCard(),searchBox());
+    out.push(toggle,soundBtn,editBox,domainSettingsBox(),monthCard(),searchBox());
   }
   const tabs=el('div',null,'shelf-tabs');
   for(const [k,t] of [['reading','Reading'],['want','To read'],['done','Finished']]){
