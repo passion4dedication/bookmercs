@@ -211,6 +211,10 @@ nav#nav button.active{color:var(--mark);background:color-mix(in srgb,var(--mark)
   border:1px solid var(--line);
   border-radius:var(--radius-xl);
 }
+.item.finished-pop{
+  border-color:color-mix(in srgb,var(--mark) 45%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--mark) 7%,var(--surface)),var(--surface));
+}
 .item.person{display:flex;align-items:center;gap:.65rem}
 .person .link{flex:1;text-align:left;color:var(--ink)}
 .person button:not(.link){width:auto;margin:0;padding:.4rem .8rem;font-size:.82rem}
@@ -245,6 +249,20 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .buddy-box strong{font-size:.84rem}
 .buddy-box .buddy-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.3rem;font-size:.82rem}
 .buddy-box progress{margin:.22rem 0 0}
+.buddy-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+
+.medal-strip{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.45rem}
+.medal{display:inline-flex;align-items:center;gap:.35rem;padding:.32rem .68rem;border-radius:999px;background:var(--mark-soft);border:1px solid color-mix(in srgb,var(--mark) 35%,transparent);font-size:.78rem;font-weight:600;color:var(--ink)}
+.medal small{color:var(--muted);font-weight:500}
+.solo-done{opacity:.82}
+.solo-actions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.55rem}
+.solo-actions button{width:auto;margin:0;padding:.36rem .72rem;font-size:.8rem}
+
+.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin-top:.55rem}
+.mode-toggle button{margin:0;padding:.5rem .75rem;font-size:.82rem;background:var(--surface-2);color:var(--ink);border:1.5px solid var(--line)}
+.mode-toggle button[aria-pressed="true"]{border-color:var(--mark);background:var(--mark-soft)}
+.banner-pop{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.92);z-index:45;padding:.9rem 1.25rem;border-radius:20px;background:var(--surface);border:2px solid var(--mark);box-shadow:0 18px 45px rgba(0,0,0,.35);text-align:center;font-weight:700;pointer-events:none}
+.banner-pop small{display:block;margin-top:.2rem;color:var(--muted);font-weight:500}
 
 progress{
   appearance:none;
@@ -434,7 +452,7 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 
 <nav id="nav" hidden aria-label="Primary navigation">
   <button id="toFeed" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Feed</span></button>
-  <button id="toCh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 3 2 0-2-1-4 0-7z"/></svg><span>Streaks</span></button>
+  <button id="toCh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 3 2 0-2-1-4 0-7z"/></svg><span>Challenges</span></button>
   <button id="toFriends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/></svg><span>Friends</span></button>
   <button id="toMe" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Me</span></button>
 </nav>
@@ -540,15 +558,21 @@ async function load(){
     db.from('notes').select('*').order('at_percent')]);
   const bad=q.find(r=>r.error);if(bad)return say('Could not load: '+bad.error.message);
   const [f,books,comments,cheers,notes]=q.map(r=>r.data);
-  const ch=await db.from('challenges').select('*');
-  const chData=ch.data||[];
+  const [chRes,medRes,evRes]=await Promise.all([
+    db.from('challenges').select('*'),
+    db.from('medals').select('*').order('created_at',{ascending:false}),
+    db.from('challenge_events').select('*').order('created_at',{ascending:false}).limit(30)
+  ]);
+  const chData=chRes.data||[], medalsData=medRes.data||[], eventsData=evRes.data||[];
   const ids=new Set([
     uid,
     ...f.flatMap(r=>[r.requester_id,r.addressee_id]),
     ...books.map(b=>b.user_id),
     ...comments.map(c=>c.user_id),
     ...cheers.map(c=>c.user_id),
-    ...chData.flatMap(c=>[c.challenger_id,c.opponent_id])
+    ...chData.flatMap(c=>[c.challenger_id,c.opponent_id]),
+    ...medalsData.map(m=>m.user_id),
+    ...eventsData.flatMap(e=>[e.actor_id,e.opponent_id])
   ].filter(Boolean));
   const p=await db.from('profiles').select('*').in('id',[...ids]);
   if(p.error)return say(p.error.message);
@@ -558,7 +582,7 @@ async function load(){
   ]);
   if(fc.error)console.warn('friend_counts rpc:',fc.error.message);
   const friendCounts=new Map((fc.data||[]).map(x=>[x.user_id,Number(x.friend_count)||0]));
-  D={f,books,comments,cheers,notes,ch:chData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x])),friendCounts};
+  D={f,books,comments,cheers,notes,ch:chData,medals:medalsData,events:eventsData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x])),friendCounts};
   render();
 }
 async function run(request){
@@ -575,7 +599,27 @@ function celebrate(){
     p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.random()*400-200}px,${Math.random()*500-200}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:1600,easing:'ease-out'}).onfinish=()=>p.remove();
   }
 }
+function celebrateBuddyFinish(title,friendName){
+  celebrate();
+  setTimeout(()=>celebrate(),260);
+  const b=el('div',null,'banner-pop');
+  b.append(el('div','🏆 Challenge Cleared!'),el('small',`${title} · with ${friendName}`));
+  document.body.append(b);
+  b.animate([
+    {opacity:0,transform:'translate(-50%,-40%) scale(.85)'},
+    {opacity:1,transform:'translate(-50%,-50%) scale(1.04)',offset:.2},
+    {opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.8},
+    {opacity:0,transform:'translate(-50%,-65%) scale(.96)'}
+  ],{duration:2400,easing:'ease-out'}).onfinish=()=>b.remove();
+}
 async function finish(b){if(await save(b,{status:'done',percent:100,finished_at:now()}))celebrate()}
+
+async function awardMedal(title,icon='🏅',source='solo',challenge_id=null){
+  if(D?.medals?.some(m=>m.user_id===uid&&m.title===title))return false;
+  const ok=await run(db.from('medals').insert({title,icon,source,challenge_id,earned_day:dayKey()}));
+  if(ok){celebrate();say(`Medal unlocked: ${icon} ${title}`)}
+  return ok;
+}
 
 async function uploadAvatar(file){
   const img=await createImageBitmap(file),size=Math.min(img.width,img.height),c=document.createElement('canvas');
@@ -681,7 +725,7 @@ function getNotifications(){
   const chReqs=D.ch.filter(c=>c.status!=='accepted'&&c.opponent_id===uid);
   for(const c of chReqs){
     const who=D.people.get(c.challenger_id);
-    items.push({text:`${who?who.username:'Someone'} challenged you`,meta:'Streaks',action:()=>go('challenges')});
+    items.push({text:`${who?who.username:'Someone'} challenged you`,meta:'Challenges',action:()=>go('challenges')});
   }
   const myBooks=new Map(D.books.filter(b=>b.user_id===uid).map(b=>[b.id,b]));
   const recentComments=D.comments.filter(c=>c.user_id!==uid&&myBooks.has(c.book_id)&&(c.created_at||'')>seen);
@@ -707,7 +751,7 @@ function renderNotifBar(){
     if(count>0)b.append(el('span',String(count),'badge'));
   };
   setBadge('toFriends','Friends',friendCount);
-  setBadge('toCh','Streaks',chCount);
+  setBadge('toCh','Challenges',chCount);
   if(!items.length||!me()||!me().onboarded){bar.hidden=true;bar.replaceChildren();return}
   bar.hidden=false;
 
@@ -731,11 +775,26 @@ function renderNotifBar(){
 }
 
 const CHALLENGE_PRESETS=[
-  {title:'7-Day Reading Streak',target:'Check in 7 days in a row'},
-  {title:'20 Min Daily Sprint',target:'Read at least 20 mins/day'},
-  {title:'Buddy Read Finish',target:'Finish a shared book together'},
-  {title:'Genre Explorer',target:'Read 1 book outside your usual genre'}
+  {title:'7-Day Reading Streak',target:'Check in 7 days in a row',medal:'🥇'},
+  {title:'20 Min Daily Sprint',target:'Read at least 20 mins/day',medal:'⚡'},
+  {title:'Buddy Read Finish',target:'Finish a shared book together',medal:'🤝'},
+  {title:'Genre Explorer',target:'Read 1 book outside your usual genre',medal:'🧭'},
+  {title:'Weekend Marathon',target:'Read 60+ mins across Sat–Sun',medal:'🏅'},
+  {title:'First-Chapter Hook',target:'Start 3 books from your Want list',medal:'📖'},
+  {title:'Zero-DNF Month',target:'Finish every book you start this month',medal:'🛡️'},
+  {title:'Buddy Check-In Pact',target:'Both check in 5 days in a row',medal:'🔥'},
+  {title:'No-Phone Pages',target:'Read 15 mins before bed without scrolling',medal:'🌙'},
+  {title:'Short Story Sprint',target:'Finish a book under 200 pages',medal:'✨'},
+  {title:'The More the Merrier',target:'Invite a friend to a challenge or add a friend',medal:'🎉'}
 ];
+
+function buddyMilestone(pctA,pctB){
+  if(pctA===null||pctB===null)return null;
+  if(pctA>=100&&pctB>=100)return 'Finished together';
+  if(pctA>=80&&pctB>=80)return 'Photo finish';
+  if(pctA>=50&&pctB>=50)return 'Halfway there';
+  return null;
+}
 
 function buddyReadSection(c,otherId,who){
   const box=el('div',null,'buddy-box');
@@ -752,14 +811,18 @@ function buddyReadSection(c,otherId,who){
   }
   sel.onchange=()=>run(db.from('challenges').update({book_title:sel.value||null}).eq('id',c.id));
 
-  box.append(el('strong','Buddy read'));
+  const head=el('div',null,'buddy-head');
+  head.append(el('strong','Buddy read'));
   if(saved){
     const findPct=u=>{
       const hit=D.books.find(b=>b.user_id===u&&plain(b.title)===plain(saved));
       return hit?hit.percent:null;
     };
-    for(const [u,label] of [[uid,'You'],[otherId,who.username]]){
-      const pct=findPct(u);
+    const pMine=findPct(uid),pOther=findPct(otherId);
+    const mile=buddyMilestone(pMine,pOther);
+    if(mile)head.append(el('span',mile,'pill'));
+    box.append(head);
+    for(const [u,label,pct] of [[uid,'You',pMine],[otherId,who.username,pOther]]){
       const r=el('div',null,'buddy-row');
       r.append(el('span',label),el('span',pct===null?'Not on shelf':pct+'%'));
       box.append(r);
@@ -767,6 +830,8 @@ function buddyReadSection(c,otherId,who){
         const bar=el('progress');bar.max=100;bar.value=pct;box.append(bar);
       }
     }
+  }else{
+    box.append(head);
   }
   if(pool.size)box.append(sel);
   else box.append(el('div','Add a book to pick a buddy read.','note-preview'));
@@ -783,28 +848,85 @@ function challengeView(){
     if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
   }));
 
-  const solo=getSolo(),soloBox=el('div',null,'item'),titleInput=field('Solo challenge title (e.g., Read 12 books)');
+  const medals=(D.medals||[]).filter(m=>m.user_id===uid);
+  const medalBox=el('div',null,'item');
+  if(medals.length){
+    const strip=el('div',null,'medal-strip');
+    for(const m of medals){
+      const chip=el('span',null,'medal');
+      chip.append(el('span',`${m.icon} ${m.title}`),el('small',m.earned_day||''));
+      strip.append(chip);
+    }
+    medalBox.append(el('strong','Earned medals'),strip);
+  }else{
+    medalBox.append(el('strong','Earned medals'),el('div','Complete a challenge to earn your first medal.','note-preview'));
+  }
+
+  const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
+  const solo=getSolo(),soloBox=el('div',null,'item'),titleInput=field('Challenge title (e.g., Read 12 books)');
+  let startMode='solo';
+  const modeRow=el('div',null,'mode-toggle');
+  const soloBtn=btn('Start solo',()=>{startMode='solo';syncMode()},'');
+  const inviteBtn=btn('Invite friend',()=>{startMode='buddy';syncMode()},'');
+  const friendSel=field('Pick a friend to invite','select');
+  for(const id of acceptedFriends){const o=el('option',D.people.get(id)?.username||'Friend');o.value=id;friendSel.append(o)}
+  friendSel.hidden=true;
+  const syncMode=()=>{
+    soloBtn.setAttribute('aria-pressed',startMode==='solo');
+    inviteBtn.setAttribute('aria-pressed',startMode==='buddy');
+    friendSel.hidden=startMode!=='buddy'||!acceptedFriends.length;
+  };
+  modeRow.append(soloBtn,inviteBtn);
+  syncMode();
+
   const presets=el('div',null,'preset-grid');
   for(const pr of CHALLENGE_PRESETS){
-    presets.append(btn(pr.title,()=>{titleInput.value=pr.title},''));
+    presets.append(btn(`${pr.medal} ${pr.title}`,()=>{titleInput.value=pr.title},''));
   }
-  soloBox.append(el('strong','Solo & popular challenges'),el('div','Private to you.','author'),presets,titleInput,btn('Start solo challenge',()=>{
+  const goBtn=btn('Launch challenge',async()=>{
     const t=titleInput.value.trim();if(!t)return say('Pick or type a challenge title.');
-    const next=[{id:Date.now(),title:t,started:today},...solo];
+    const preset=CHALLENGE_PRESETS.find(pr=>pr.title===t);
+    if(startMode==='buddy'){
+      if(!acceptedFriends.length)return say('Add a friend first to send a buddy invite.');
+      const ok=await run(db.from('challenges').insert({opponent_id:friendSel.value,title:t}));
+      if(ok){
+        await db.from('challenge_events').insert({opponent_id:friendSel.value,kind:'started',title:t});
+        titleInput.value='';say('Buddy challenge invite sent.');
+      }
+      return;
+    }
+    const next=[{id:Date.now(),title:t,started:today,completed:false},...solo];
     setSolo(next);titleInput.value='';render();say('Challenge started.');
-  }));
+    if(t==='The More the Merrier'&&acceptedFriends.length)await awardMedal(preset?.title||t,preset?.medal||'🎉','solo');
+  });
+  soloBox.append(el('strong','Solo & templates'),el('div','Choose a preset, then launch solo or invite a friend.','author'),presets,titleInput,modeRow,friendSel,goBtn);
+
   const soloCards=solo.map(sc=>{
-    const card=el('div',null,'item'),row=el('div',null,'row');
-    row.append(el('strong',sc.title,'grow'),el('small','Since '+sc.started));
-    const rm=btn('Leave',()=>{setSolo(solo.filter(x=>x.id!==sc.id));render()},'small ghost');
-    card.append(row,rm);return card;
+    const preset=CHALLENGE_PRESETS.find(pr=>pr.title===sc.title);
+    const card=el('div',null,'item'+(sc.completed?' solo-done':'')),row=el('div',null,'row');
+    row.append(el('strong',(sc.completed?'🏅 ':'')+sc.title,'grow'),el('small',sc.completed?'Done':'Since '+sc.started));
+    card.append(row);
+    if(preset)card.append(el('div',preset.target,'note-preview'));
+    const acts=el('div',null,'solo-actions');
+    if(!sc.completed){
+      acts.append(btn('Complete & claim medal',async()=>{
+        const next=solo.map(x=>x.id===sc.id?{...x,completed:true,completed_at:today}:x);
+        setSolo(next);
+        await awardMedal(sc.title,preset?.medal||'🏅','solo');
+        render();
+      }));
+    }
+    acts.append(btn('Leave',()=>{setSolo(solo.filter(x=>x.id!==sc.id));render()},'ghost'));
+    card.append(acts);return card;
   });
 
-  const other=c=>c.challenger_id===uid?c.opponent_id:c.challenger_id,taken=new Set(D.ch.map(other));
+  const other=c=>c.challenger_id===uid?c.opponent_id:c.challenger_id;
   const cards=D.ch.map(c=>{
-    const id=other(c),who=D.people.get(id),card=el('div',null,'item'),on=c.status==='accepted';
+    const id=other(c),who=D.people.get(id),card=el('div',null,'item'+(c.completed_at?' finished-pop':'')),on=c.status==='accepted';
     if(!who)return card;
-    const head=el('div',null,'row');head.append(avatar(who),el('strong',who.username,'grow'));card.append(head);
+    const head=el('div',null,'row');head.append(avatar(who),el('strong',c.title||who.username,'grow'));
+    if(c.completed_at)head.append(el('span','Cleared','pill'));
+    card.append(head,el('div','with '+who.username,'author'));
     if(on){
       for(const [p,label] of [[uid,'You'],[id,who.username]]){
         const row=el('div',null,'row'),done=D.days.some(d=>d.user_id===p&&d.day===today);
@@ -812,20 +934,27 @@ function challengeView(){
       }
       card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
       card.append(buddyReadSection(c,id,who));
+      if(!c.completed_at){
+        card.append(btn('🏆 Finish together',async()=>{
+          const label=c.title||c.book_title||'Buddy Challenge';
+          const ok=await run(db.from('challenges').update({completed_at:now()}).eq('id',c.id));
+          if(!ok)return;
+          await db.from('challenge_events').insert({opponent_id:id,kind:'completed',title:label});
+          await awardMedal(`Buddy Win: ${label}`,'🏆','buddy',c.id);
+          celebrateBuddyFinish(label,who.username);
+        },'small primary-cta'));
+      }
     }else if(c.challenger_id===uid)card.append(el('p','Waiting for them to accept.'));
     else card.append(el('p','Challenges you to a reading streak.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
     const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'small ghost');
     card.append(end);return card;
   });
-  const free=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id).filter(id=>!taken.has(id));
-  const pickFriend=field('Friend to challenge','select');
-  for(const id of free){const o=el('option',D.people.get(id)?.username||'Friend');o.value=id;pickFriend.append(o)}
-  const invite=free.length?[pickFriend,btn('Send buddy invite',()=>run(db.from('challenges').insert({opponent_id:pickFriend.value})))]:[el('p','Add a friend to start a 1-on-1 buddy challenge.')];
+
   return [
+    el('h2','Medals'),medalBox,
     el('h2','Today'),check,
     el('h2','Solo & templates'),soloBox,...soloCards,
-    el('h2','1-on-1 buddy challenges'),...(cards.length?cards:[el('p','No buddy challenges yet.')]),
-    el('h2','New buddy challenge'),...invite
+    el('h2','1-on-1 buddy challenges'),...(cards.length?cards:[el('p','No buddy challenges yet.')])
   ];
 }
 
@@ -901,8 +1030,21 @@ function checkInCard(d){
   return c;
 }
 
+function challengeEventCard(ev){
+  const who=D.people.get(ev.actor_id)||{username:'Someone'};
+  const opp=ev.opponent_id?D.people.get(ev.opponent_id)?.username:null;
+  const item=el('div',null,'item'+(ev.kind==='completed'?' finished-pop':''));
+  const head=el('div',null,'row');
+  head.append(avatar(who),btn(ev.actor_id===uid?'You':who.username,()=>go(ev.actor_id),'link'),el('small',ago(ev.created_at)));
+  const text=ev.kind==='completed'
+    ?`🏆 Cleared "${ev.title}"${opp?' with '+opp:''}`
+    :`🎯 Started "${ev.title}"${opp?' · invited '+opp:''}`;
+  item.append(head,el('div',text,'meta-line'));
+  return item;
+}
+
 function card(b){
-  const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'),top=el('div',null,'row'),info=el('div',null,'grow');
+  const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'+(b.status==='done'?' finished-pop':'')),top=el('div',null,'row'),info=el('div',null,'grow');
   const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');
   head.append(avatar(who),name,el('small',ago(b.updated_at)));
   const state=b.status==='want'?'Wants to read':b.status==='done'?'Finished'+(b.rating?' · '+'★'.repeat(b.rating):''):'Reading · '+b.percent+'%';
@@ -1069,9 +1211,10 @@ function render(){
   else if(view!=='feed'&&D.people.has(view))v.replaceChildren(...profileView(view));
   else{
     const recentDays=D.days.slice(0,8).map(checkInCard);
-    const out=[el('h2','Reading now'),nowReading(),el('h2','Activity'),...recentDays,...groupedBooksForFeed().map(card)];
+    const evCards=(D.events||[]).slice(0,8).map(challengeEventCard);
+    const out=[el('h2','Reading now'),nowReading(),el('h2','Activity'),...evCards,...recentDays,...groupedBooksForFeed().map(card)];
     if(invite&&invite!==p.username)out.unshift(btn('Send friend request to '+invite,()=>request(invite)));
-    if(!D.books.length&&!recentDays.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
+    if(!D.books.length&&!recentDays.length&&!evCards.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
     v.replaceChildren(...out);
   }
 }
@@ -1110,4 +1253,3 @@ load();
 </script>
 </body>
 </html>
-```[cite: 3]
