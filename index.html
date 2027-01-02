@@ -835,8 +835,10 @@ function buddyMilestone(pctA,pctB){
 }
 
 function buddyReadSection(c,otherId,who){
-  const box=el('div',null,'buddy-box');
   const saved=c.book_title||'';
+  const isBuddyRead=c.title==='Buddy Read Finish'||!!saved;
+  if(!isBuddyRead)return null;
+  const box=el('div',null,'buddy-box');
   const pool=new Map();
   for(const b of D.books.filter(x=>x.user_id===uid||x.user_id===otherId)){
     const k=plain(b.title);
@@ -997,9 +999,10 @@ function challengeView(){
         card.append(row);
       }
       card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
-      card.append(buddyReadSection(c,id,who));
+      const buddySec=buddyReadSection(c,id,who);
+      if(buddySec)card.append(buddySec);
       if(!c.completed_at){
-        card.append(btn('🏆 Finish together',async()=>{
+        card.append(btn('🏆 Mark complete',async()=>{
           const label=c.title||c.book_title||'Buddy Challenge';
           const ok=await run(db.from('challenges').update({completed_at:now()}).eq('id',c.id));
           if(!ok)return;
