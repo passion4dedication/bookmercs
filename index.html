@@ -391,6 +391,10 @@ button.tile{
 button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-size:.95rem;border-radius:999px}
 #hits .item button.small{width:100%;margin:.6rem 0 0;justify-content:center;text-align:center;background:var(--ink);color:var(--bg);border:1px solid var(--ink);font-weight:600}
 #hits .item button.small+button.small{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.7rem}
+#hits .choice button{margin:0;min-height:64px;border-radius:16px;font-size:1rem;font-weight:600;background:var(--surface-2);color:var(--ink);border:2px solid var(--line);justify-content:center;text-align:center}
+#hits .choice button[aria-pressed="true"]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 18%,var(--surface-2))}
+#hits .choice button.done-link{grid-column:1/-1;min-height:40px;font-size:.85rem;font-weight:500}
 </style>
 </head>
 <body>
@@ -589,13 +593,15 @@ function searchBox(){
   hits.id='hits';
   function choose(x){
     clearTimeout(timer);seq++;
-    const panel=el('div',null,'item'),status=field('Where are you with it?','select'),pct=field('How far are you? (%)'),rate=field('Rating','select'),year=el('input'),yl=el('label','I finished it this year '),extra=el('div');
-    for(const [v,t] of [['reading','I am reading it'],['want','I want to read it'],['done','I finished it']]){const o=el('option',t);o.value=v;status.append(o)}
+    const panel=el('div',null,'item'),status={value:'reading'},choice=el('div',null,'choice'),pct=field('How far are you? (%)'),rate=field('Rating','select'),year=el('input'),yl=el('label','I finished it this year '),extra=el('div');
+    const picks=[['want','I want to read',''],['reading','I’m reading',''],['done','I already finished it','done-link']].map(([v,t,cls])=>{
+      const o=btn(t,()=>{status.value=v;status.onchange()},cls);o.dataset.v=v;return o});
+    choice.append(...picks);
     for(let i=0;i<=5;i++){const o=el('option',i?'★'.repeat(i):'No rating');o.value=i||'';rate.append(o)}
     pct.type='number';pct.min=0;pct.max=99;year.type='checkbox';year.style.width='auto';yl.append(year);
-    status.onchange=()=>extra.replaceChildren(...status.value==='reading'?[el('label','How far are you? (%)'),pct]:status.value==='done'?[rate,yl]:[]);
+    status.onchange=()=>picks.forEach(o=>o.setAttribute('aria-pressed',o.dataset.v===status.value))||extra.replaceChildren(...status.value==='reading'?[el('label','How far are you? (%)'),pct]:status.value==='done'?[rate,yl]:[]);
     status.onchange();
-    panel.append(el('strong',x.title),el('div',x.author,'author'),status,extra,btn('Add book',async()=>{
+    panel.append(el('strong',x.title),el('div',x.author,'author'),choice,extra,btn('Add book',async()=>{
       const st=status.value,p=Math.round(+pct.value);
       if(st==='reading'&&(pct.value===''||!(p>=0&&p<100)))return say('Enter how far you are, from 0 to 99.');
       q.value='';hits.replaceChildren();
@@ -765,11 +771,19 @@ function nowReading(){
   }
   return row.children.length?row:el('p','Nobody is reading right now.');
 }
+function ago(t){
+  const m=Math.floor((Date.now()-new Date(t))/60000);
+  if(m<1)return 'just now';
+  if(m<60)return m+(m===1?' min ago':' mins ago');
+  const h=Math.floor(m/60);if(h<24)return h+(h===1?' hour ago':' hours ago');
+  const d=Math.floor(h/24);if(d<7)return d+(d===1?' day ago':' days ago');
+  return new Date(t).toLocaleDateString();
+}
 function card(b){
   const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'),top=el('div',null,'row'),info=el('div',null,'grow');
   const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');
-  head.append(avatar(who),name,el('small',new Date(b.updated_at).toLocaleDateString()));
-  const state=b.status==='want'?'Want':b.status==='done'?'Finished'+(b.rating?' · '+'★'.repeat(b.rating):''):b.percent+'%';
+  head.append(avatar(who),name,el('small',ago(b.updated_at)));
+  const state=b.status==='want'?'Wants to read':b.status==='done'?'Finished'+(b.rating?' · '+'★'.repeat(b.rating):''):b.percent+'%';
   info.append(el('strong',b.title),el('div',b.author||'','author'));
   const meta=el('div',null,'meta-line');meta.append(el('span',state,'pill'));info.append(meta);
   if(b.status==='reading'){const bar=el('progress');bar.max=100;bar.value=b.percent;info.append(bar)}
