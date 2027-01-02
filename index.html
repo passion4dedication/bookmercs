@@ -260,11 +260,16 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .ch-top-grid .item{margin-top:0;padding:.8rem .85rem;display:flex;flex-direction:column;gap:.45rem}
 .ch-top-grid input{margin-top:0;padding:.52rem .68rem;font-size:.88rem}
 .ch-top-grid button{margin-top:auto;padding:.52rem .75rem;font-size:.82rem}
+.today-head{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
+.today-sub{font-size:.76rem;color:var(--muted)}
+.today-actions{display:flex;gap:.35rem;align-items:center;margin-top:auto}
+.today-actions button{margin-top:0;flex:1;padding:.5rem .65rem;font-size:.8rem}
+.today-actions button.clear-btn{flex:0 0 auto;background:var(--surface-2);color:var(--muted)}
 @media(max-width:440px){.ch-top-grid{grid-template-columns:1fr}}
 
 .medal-strip{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.15rem}
 .medal{display:inline-flex;align-items:center;gap:.3rem;padding:.26rem .58rem;border-radius:999px;background:var(--mark-soft);border:1px solid color-mix(in srgb,var(--mark) 35%,transparent);font-size:.75rem;font-weight:600;color:var(--ink)}
-.medal small{color:var(--muted);font-weight:500}
+.medal small{color:var(--muted);font-weight:600}
 .solo-done{opacity:.82}
 .solo-actions{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.65rem}
 .solo-actions button{width:auto;margin:0;padding:.42rem .82rem;font-size:.8rem}
@@ -599,7 +604,7 @@ async function load(){
   ]);
   if(fc.error)console.warn('friend_counts rpc:',fc.error.message);
   const friendCounts=new Map((fc.data||[]).map(x=>[x.user_id,Number(x.friend_count)||0]));
-  D={f,books,comments,cheers,notes,ch:chData,medals:medalsData,events:eventsData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x])),friendCounts};
+  D={f,books,comments,cheers,notes,ch:chData,medals:medRes.error?[]:medalsData,events:eventsData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x])),friendCounts};
   render();
 }
 async function run(request){
@@ -632,10 +637,29 @@ function celebrateBuddyFinish(title,friendName){
 async function finish(b){if(await save(b,{status:'done',percent:100,finished_at:now()}))celebrate()}
 
 async function awardMedal(title,icon='🏅',source='solo',challenge_id=null){
-  if(D?.medals?.some(m=>m.user_id===uid&&m.title===title))return false;
-  const ok=await run(db.from('medals').insert({title,icon,source,challenge_id,earned_day:dayKey()}));
+  const ok=await run(db.from('medals').insert({user_id:uid,title,icon,source,challenge_id,earned_day:dayKey()}));
   if(ok){celebrate();say(`Medal unlocked: ${icon} ${title}`)}
   return ok;
+}
+
+function buildMedalStrip(userId){
+  const rows=(D.medals||[]).filter(m=>m.user_id===userId);
+  if(!rows.length)return null;
+  const grouped=new Map();
+  for(const m of rows){
+    const k=`${m.icon||''}|${m.title}`;
+    const prev=grouped.get(k);
+    if(prev)prev.count++;
+    else grouped.set(k,{icon:m.icon||'🏅',title:m.title,count:1});
+  }
+  const strip=el('div',null,'medal-strip');
+  for(const g of grouped.values()){
+    const chip=el('span',null,'medal');
+    chip.append(el('span',`${g.icon} ${g.title}`));
+    if(g.count>1)chip.append(el('small',`×${g.count}`));
+    strip.append(chip);
+  }
+  return strip;
 }
 
 async function uploadAvatar(file){
@@ -917,35 +941,39 @@ async function sendBuddyInvite(friendId,title){
 
 function challengeView(){
   const today=dayKey();
+  const dayLabel=new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
   const mine=D.days.find(x=>x.user_id===uid&&x.day===today);
+  const myStreak=streak(uid,'1970-01-01');
   const min=field('Minutes read today');
   min.type='number';min.min=0;min.max=1440;min.value=mine&&mine.minutes!=null?mine.minutes:'';
 
   const checkCard=el('div',null,'item');
-  checkCard.append(
-    el('strong','Today'),
-    min,
-    btn(mine?'✓ Update min':'I read today',async()=>{
-      const minutes=min.value===''?null:Math.round(+min.value);
-      if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
-      if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
-    })
-  );
+  const todayHead=el('div',null,'today-head');
+  todayHead.append(el('strong',`Today · ${dayLabel}`),el('span',mine?'Saved':'Not logged',mine?'pill':'pill muted-pill'));
+  const hintText=mine
+    ?(mine.minutes!=null?`${mine.minutes} min logged · ${myStreak}d streak`:`Checked in · ${myStreak}d streak`)
+    :'Feeds streaks & 20 Min Sprint';
+  const todayActions=el('div',null,'today-actions');
+  todayActions.append(btn(mine?'Update minutes':'Save minutes',async()=>{
+    const minutes=min.value===''?null:Math.round(+min.value);
+    if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
+    if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
+  }));
+  if(mine){
+    const clr=btn('Clear',async()=>{
+      if(clr.textContent!=='Sure?')return clr.textContent='Sure?';
+      await run(db.from('reading_days').delete().eq('user_id',uid).eq('day',today));
+    },'clear-btn');
+    todayActions.append(clr);
+  }
+  checkCard.append(todayHead,min,el('div',hintText,'today-sub'),todayActions);
 
   const medals=(D.medals||[]).filter(m=>m.user_id===uid);
   const medalCard=el('div',null,'item');
   medalCard.append(el('strong',`Medals (${medals.length})`));
-  if(medals.length){
-    const strip=el('div',null,'medal-strip');
-    for(const m of medals){
-      const chip=el('span',null,'medal');
-      chip.append(el('span',`${m.icon} ${m.title}`));
-      strip.append(chip);
-    }
-    medalCard.append(strip);
-  }else{
-    medalCard.append(el('div','0 earned yet','note-preview'));
-  }
+  const strip=buildMedalStrip(uid);
+  if(strip)medalCard.append(strip);
+  else medalCard.append(el('div','0 earned yet','note-preview'));
 
   const topGrid=el('div',null,'ch-top-grid');
   topGrid.append(medalCard,checkCard);
@@ -1188,6 +1216,15 @@ function challengeEventCard(ev){
   return item;
 }
 
+function medalEventCard(m){
+  const who=D.people.get(m.user_id)||{username:'Someone'};
+  const item=el('div',null,'item finished-pop');
+  const head=el('div',null,'row');
+  head.append(avatar(who),btn(m.user_id===uid?'You':who.username,()=>go(m.user_id),'link'),el('small',m.created_at?ago(m.created_at):m.earned_day||''));
+  item.append(head,el('div',`🏅 Earned ${m.icon||'🏅'} ${m.title}`,'meta-line'));
+  return item;
+}
+
 function card(b){
   const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'+(b.status==='done'?' finished-pop':'')),top=el('div',null,'row'),info=el('div',null,'grow');
   const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');
@@ -1317,7 +1354,20 @@ function profileView(id){
   const fCount=friendCountFor(id);
   const head=el('div',null,'row'),bar=el('progress');head.append(avatar(who),el('strong',who.username));bar.max=who.goal;bar.value=read;
   const cardTop=el('div',null,'item');cardTop.replaceChildren(head,el('div',`${read} of ${who.goal} books this year · ${fCount} ${fCount===1?'friend':'friends'}`,'meta-line'),bar);
+  const medalStrip=buildMedalStrip(id);
+  if(medalStrip){
+    const mBox=el('div',null,'item');
+    const count=(D.medals||[]).filter(m=>m.user_id===id).length;
+    mBox.append(el('strong',`Medals (${count})`),medalStrip);
+    cardTop.after?.(mBox);
+  }
   const out=[cardTop];
+  if(medalStrip){
+    const count=(D.medals||[]).filter(m=>m.user_id===id).length;
+    const mBox=el('div',null,'item');
+    mBox.append(el('strong',`Medals (${count})`),medalStrip);
+    out.push(mBox);
+  }
   if(!mine){const titles=new Set(D.books.filter(b=>b.user_id===uid).map(b=>b.title)),both=books.filter(b=>titles.has(b.title));out.push(el('p','In common: '+(both.map(b=>b.title).join(', ')||'none yet')))}
   if(mine){
     const editBox=el('div',null,'item');
@@ -1355,11 +1405,14 @@ function render(){
   else if(view==='friends')v.replaceChildren(...friendsView());
   else if(view!=='feed'&&D.people.has(view))v.replaceChildren(...profileView(view));
   else{
-    const recentDays=D.days.slice(0,8).map(checkInCard);
-    const evCards=(D.events||[]).slice(0,8).map(challengeEventCard);
-    const out=[el('h2','Reading now'),nowReading(),el('h2','Activity'),...evCards,...recentDays,...groupedBooksForFeed().map(card)];
+    const activity=[
+      ...(D.events||[]).map(ev=>({ts:ev.created_at||'',node:challengeEventCard(ev)})),
+      ...(D.medals||[]).map(m=>({ts:m.created_at||m.earned_day||'',node:medalEventCard(m)})),
+      ...D.days.slice(0,12).map(d=>({ts:d.day+'T12:00:00',node:checkInCard(d)}))
+    ].sort((a,b)=>String(b.ts).localeCompare(String(a.ts))).slice(0,12).map(x=>x.node);
+    const out=[el('h2','Reading now'),nowReading(),el('h2','Activity'),...activity,...groupedBooksForFeed().map(card)];
     if(invite&&invite!==p.username)out.unshift(btn('Send friend request to '+invite,()=>request(invite)));
-    if(!D.books.length&&!recentDays.length&&!evCards.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
+    if(!D.books.length&&!activity.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
     v.replaceChildren(...out);
   }
 }
