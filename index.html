@@ -214,6 +214,7 @@ nav#nav button.active{color:var(--mark);background:color-mix(in srgb,var(--mark)
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:var(--radius-xl);
+  min-width:0;
 }
 .item.finished-pop{
   border-color:color-mix(in srgb,var(--mark) 45%,var(--line));
@@ -257,14 +258,14 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .buddy-box progress{margin:.22rem 0 0}
 .buddy-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 
-.ch-top-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.45rem}
-.ch-top-grid .item{margin-top:0;padding:.8rem .85rem;display:flex;flex-direction:column;gap:.45rem}
+.ch-top-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.45rem}
+.ch-top-grid .item{margin-top:0;padding:.8rem .85rem;display:flex;flex-direction:column;gap:.45rem;overflow:hidden}
 .ch-top-grid input{margin-top:0;padding:.52rem .68rem;font-size:.88rem}
 .ch-top-grid button{margin-top:auto;padding:.52rem .75rem;font-size:.82rem}
 .today-head{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
 .today-sub{font-size:.76rem;color:var(--muted)}
-.today-actions{display:flex;gap:.35rem;align-items:center;margin-top:auto}
-.today-actions button{margin-top:0;flex:1;padding:.5rem .65rem;font-size:.8rem}
+.today-actions{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:auto}
+.today-actions button{margin-top:0;flex:1 1 5.5rem;min-width:0;padding:.48rem .55rem;font-size:.78rem;white-space:nowrap}
 .today-actions button.clear-btn{flex:0 0 auto;background:var(--surface-2);color:var(--muted)}
 @media(max-width:440px){.ch-top-grid{grid-template-columns:1fr}}
 
@@ -610,7 +611,7 @@ async function load(){
 }
 async function run(request){
   say('');const {error}=await request;
-  if(error){say(error.code==='23505'?'Already done or taken.':error.message);return false}
+  if(error){say(error.code==='23505'?'DB blocked duplicate (drop unique constraint on challenges).':error.message);return false}
   await load();return true;
 }
 const save=(b,changes)=>run(db.from('books').update({...changes,updated_at:now()}).eq('id',b.id));
@@ -958,7 +959,7 @@ function challengeView(){
     ?(mine.minutes!=null?`${mine.minutes} min logged · ${myStreak}d streak`:`Checked in · ${myStreak}d streak`)
     :'Feeds streaks & 20 Min Sprint';
   const todayActions=el('div',null,'today-actions');
-  todayActions.append(btn(mine?'Update minutes':'Save minutes',async()=>{
+  todayActions.append(btn(mine?'Update':'Save min',async()=>{
     const minutes=min.value===''?null:Math.round(+min.value);
     if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
     if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
