@@ -166,3 +166,56 @@ create policy "read own and challengers" on public.reading_days for select to au
     where c.status = 'accepted' and (select auth.uid()) in (c.challenger_id, c.opponent_id)
       and reading_days.user_id in (c.challenger_id, c.opponent_id)));
 
+-- ============================================================
+-- Upgrade 6
+-- Existing project: run ONLY this block in the Supabase SQL editor.
+-- Do not run anything above it again.
+-- ============================================================
+
+-- Cheer rows had no timestamp, so "someone cheered your book" never showed.
+-- Old cheers are stamped in the past so they do not all pop up as new.
+alter table public.cheers add column if not exists created_at timestamptz;
+update public.cheers set created_at = '1970-01-01T00:00:00Z' where created_at is null;
+alter table public.cheers alter column created_at set default now();
+alter table public.cheers alter column created_at set not null;
+
+-- Shared notes stay on the server as hidden until a friend has caught up
+-- on a book with the same title. You always see your own notes.
+drop policy if exists "read" on public.notes;
+create policy "read" on public.notes for select to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (
+      shared
+      and exists (select 1 from public.books b where b.id = book_id)
+      and exists (
+        select 1 from public.books mine
+        where mine.user_id = (select auth.uid())
+          and mine.title = (select src.title from public.books src where src.id = notes.book_id)
+          and mine.percent >= notes.at_percent
+      )
+    )
+  );
+
+-- An opponent can accept once, while the challenge is still pending.
+-- They cannot later rewrite the start date and stretch the streak.
+drop policy if exists "accept" on public.challenges;
+create policy "accept" on public.challenges for update to authenticated
+  using (opponent_id = (select auth.uid()) and status = 'pending')
+  with check (status = 'accepted' and start_date between current_date - 1 and current_date + 1);
+
+-- A partner sees your reading days from the challenge start, not your whole history.
+drop policy if exists "read own and challengers" on public.reading_days;
+create policy "read own and challengers" on public.reading_days for select to authenticated
+  using (
+    user_id = (select auth.uid())
+    or exists (
+      select 1 from public.challenges c
+      where c.status = 'accepted'
+        and (select auth.uid()) in (c.challenger_id, c.opponent_id)
+        and reading_days.user_id in (c.challenger_id, c.opponent_id)
+        and c.start_date is not null
+        and reading_days.day >= c.start_date
+    )
+  );
+

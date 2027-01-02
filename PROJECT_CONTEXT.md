@@ -13,9 +13,11 @@ Beginner developer. Explain technical changes clearly. Avoid unnecessary complex
 - Authentication: Supabase Auth with username-based login through an Edge Function.
 - Database: PostgreSQL with Supabase Row Level Security.
 
-## Repository Layout (Trimmed)
-- `index.html` — app entry point.
-- `docs/database.sql` — baseline schema reference including Upgrades 2–5 (do not re-run on live DB).
+## Repository Layout
+Keep the repo small. Add a file when it has a job. Do not add files just to organize.
+
+- `index.html` — the app.
+- `docs/database.sql` — schema reference, including upgrades. Do not re-run the whole file on the live database.
 - `PROJECT_CONTEXT.md` — AI collaboration instructions and project state.
 
 ## Development rules
@@ -46,15 +48,20 @@ Beginner developer. Explain technical changes clearly. Avoid unnecessary complex
 - Never assume previous chat history is available.
 
 ## Current development priorities
-- Private challenges and leaderboard privacy.
-- UI/UX redesign.
-- Testing and quality assurance.
+- Run Upgrade 6 in the Supabase SQL editor (bottom of `docs/database.sql` only).
+- Testing on a phone: feed, streaks, notifications, log out.
 
 ## Current bugs
 - Add confirmed bugs here.
 
+## Decisions
+- 2027-01-02: UI follows the dark mobile mockup. Bottom tab bar plus the top segmented control. Books with no cover get a colored title plate, not a blank box.
+- Challenges are already private to the two people in them. There is no public leaderboard.
+- Spoiler text for shared notes is enforced in Upgrade 6, not only in the browser. Matching is by exact book title, same as the app.
+
 ## Completed work
 - 2027-01-01: Pruned repo to core files; deployed latest functions and migrations (including Upgrade 5).
+- 2027-01-02: Mockup UI pass on `index.html`. Upgrade 6 written, not applied to the live database.
 
 ## Last updated
-2027-01-01
+2027-01-02
