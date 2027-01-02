@@ -219,9 +219,10 @@ nav#nav button.active{color:var(--mark);background:color-mix(in srgb,var(--mark)
   border-color:color-mix(in srgb,var(--mark) 45%,var(--line));
   background:linear-gradient(180deg,color-mix(in srgb,var(--mark) 7%,var(--surface)),var(--surface));
 }
-.item.person{display:flex;align-items:center;gap:.65rem}
-.person .link{flex:1;text-align:left;color:var(--ink)}
-.person button:not(.link){width:auto;margin:0;padding:.4rem .8rem;font-size:.82rem}
+.item.person{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.person .link{flex:1;min-width:6rem;text-align:left;color:var(--ink)}
+.person .person-actions{display:flex;gap:.35rem;flex-wrap:wrap;margin-left:auto}
+.person button:not(.link){width:auto;margin:0;padding:.4rem .75rem;font-size:.8rem}
 label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-weight:600}
 
 .row{display:flex;gap:.65rem;align-items:center}
@@ -483,7 +484,7 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null,expandedCatalog=null;
+let pending=0,quiet=false,notifExpanded=false,buddyPickerFor=null,expandedCatalog=null,profileChallengeOpenFor=null;
 const inflightInvites=new Set();
 async function retry(url,opt={}){
   const u=String(url),safe=u.includes('.supabase.co')&&((opt.method||'GET')==='GET'||u.includes('/auth/v1/token'));
@@ -766,7 +767,7 @@ function getNotifications(){
   const chReqs=D.ch.filter(c=>c.status!=='accepted'&&c.opponent_id===uid);
   for(const c of chReqs){
     const who=D.people.get(c.challenger_id);
-    items.push({text:`${who?who.username:'Someone'} challenged you`,meta:'Challenges',action:()=>go('challenges')});
+    items.push({text:`${who?who.username:'Someone'} invited you to ${c.title||'a challenge'}`,meta:'Challenges',action:()=>go('challenges')});
   }
   const myBooks=new Map(D.books.filter(b=>b.user_id===uid).map(b=>[b.id,b]));
   const recentComments=D.comments.filter(c=>c.user_id!==uid&&myBooks.has(c.book_id)&&(c.created_at||'')>seen);
@@ -828,6 +829,8 @@ const CHALLENGE_PRESETS=[
   {title:'Short Story Sprint',rule:'Finish a book or novella under 200 pages.',horizon:'1 read',medal:'✨',buddy:false},
   {title:'The More the Merrier',rule:'Challenge a friend or add a friend.',horizon:'Social',medal:'🎉',buddy:true}
 ];
+const presetByTitle=t=>CHALLENGE_PRESETS.find(pr=>pr.title===t);
+const formatPresetLabel=t=>{const pr=presetByTitle(t);return pr?`${pr.medal} ${pr.title}`:(t||'Buddy Challenge')};
 
 function soloProgress(title,started){
   const today=dayKey();
@@ -917,7 +920,7 @@ async function launchSoloChallenge(title,preset){
   }
 }
 
-async function sendBuddyInvite(friendId,title){
+async function sendBuddyInvite(friendId,title,onSuccess){
   const accepted=new Set(D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id));
   if(!friendId||!accepted.has(friendId))return say('Add a friend first to challenge them.');
   if(!title)return say('Pick a challenge.');
@@ -929,6 +932,7 @@ async function sendBuddyInvite(friendId,title){
     const ok=await run(db.from('challenges').insert({opponent_id:friendId,title}));
     if(ok){
       buddyPickerFor=null;
+      if(onSuccess)onSuccess();
       const {error:evErr}=await db.from('challenge_events').insert({opponent_id:friendId,kind:'started',title});
       if(evErr)say('Sent, but activity post failed: '+evErr.message);
       else say('Challenge sent.');
@@ -983,7 +987,7 @@ function challengeView(){
   const activeItems=[];
 
   for(const sc of solo){
-    const preset=CHALLENGE_PRESETS.find(pr=>pr.title===sc.title);
+    const preset=presetByTitle(sc.title);
     const prog=sc.completed?null:soloProgress(sc.title,sc.started);
     const card=el('div',null,'item'+(sc.completed?' solo-done':''));
     const head=el('div',null,'row');
@@ -1014,9 +1018,10 @@ function challengeView(){
     const id=other(c),who=D.people.get(id);
     if(!who)continue;
     const on=c.status==='accepted';
+    const preset=presetByTitle(c.title);
     const card=el('div',null,'item'+(c.completed_at?' finished-pop':''));
     const head=el('div',null,'row');
-    head.append(avatar(who),el('strong',c.title||who.username,'grow'),el('span','Buddy · '+who.username,'pill'));
+    head.append(avatar(who),el('strong',formatPresetLabel(c.title),'grow'),el('span',on?'Buddy · '+who.username:'Pending','pill'+(on?'':' muted-pill')));
     if(c.completed_at)head.append(el('span','Cleared','pill'));
     card.append(head);
     if(on){
@@ -1043,13 +1048,15 @@ function challengeView(){
       acts.append(end);
       card.append(acts);
     }else if(c.challenger_id===uid){
-      card.append(el('p','Waiting for '+who.username+' to accept.'));
+      card.append(el('div',`Waiting for ${who.username} to accept · ${formatPresetLabel(c.title)}`,'note-preview'));
+      if(preset?.rule)card.append(el('div',preset.rule,'note-preview'));
       const acts=el('div',null,'solo-actions');
       const end=btn('Cancel',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'ghost');
       acts.append(end);
       card.append(acts);
     }else{
-      card.append(el('p',who.username+' challenged you.'));
+      card.append(el('div',`${who.username} invited you to ${formatPresetLabel(c.title)}`,'note-preview'));
+      if(preset?.rule)card.append(el('div',preset.rule,'note-preview'));
       const acts=el('div',null,'solo-actions');
       acts.append(btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id)),'primary-cta'));
       const end=btn('Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'ghost');
@@ -1334,13 +1341,20 @@ async function request(name){
 }
 function friendsView(){
   const name=field("Friend's username"),link=field('Invite link');link.readOnly=true;link.value=location.origin+location.pathname+'?invite='+encodeURIComponent(me().username);
-  const rows=D.f.map(r=>{
+  const rank=r=>r.status!=='accepted'&&r.requester_id!==uid?0:r.status!=='accepted'?1:2;
+  const sorted=[...D.f].sort((a,b)=>rank(a)-rank(b));
+  const rows=sorted.map(r=>{
     const mine=r.requester_id===uid,id=mine?r.addressee_id:r.requester_id,who=D.people.get(id)||{username:'Someone'},row=el('div',null,'item person'),ok=r.status==='accepted';
     const match=q=>q.eq('requester_id',r.requester_id).eq('addressee_id',r.addressee_id);
-    row.append(avatar(who),btn(who.username+(ok?'':mine?' · sent':' · pending'),()=>ok&&go(id),'link'));
-    if(!ok&&!mine)row.append(btn('Accept',()=>run(match(db.from('friendships').update({status:'accepted'})))));
+    const pillText=ok?'Friends':mine?'Sent':'Pending';
+    row.append(avatar(who),btn(who.username,()=>ok&&go(id),'link'),el('span',pillText,ok?'pill':'pill muted-pill'));
+    const acts=el('div',null,'person-actions');
+    if(!ok&&!mine)acts.append(btn('Accept',()=>run(match(db.from('friendships').update({status:'accepted'})))));
+    if(ok)acts.append(btn('Profile',()=>go(id),'ghost'));
     const no=btn('Remove',()=>{if(no.textContent!=='Sure?')return no.textContent='Sure?';run(match(db.from('friendships').delete()))},'ghost');
-    row.append(no);return row;
+    acts.append(no);
+    row.append(acts);
+    return row;
   });
   return [name,btn('Send request',()=>request(name.value)),el('p','Invite link'),link,btn('Copy',()=>{link.select();navigator.clipboard.writeText(link.value).catch(()=>{})},'small ghost'),...rows];
 }
@@ -1352,16 +1366,38 @@ function profileView(id){
   const who=D.people.get(id),mine=id===uid,books=D.books.filter(b=>b.user_id===id);
   const read=books.filter(b=>b.status==='done'&&new Date(b.finished_at).getFullYear()===new Date().getFullYear()).length;
   const fCount=friendCountFor(id);
+  const isFriend=!mine&&D.f.some(r=>r.status==='accepted'&&((r.requester_id===uid&&r.addressee_id===id)||(r.addressee_id===uid&&r.requester_id===id)));
   const head=el('div',null,'row'),bar=el('progress');head.append(avatar(who),el('strong',who.username));bar.max=who.goal;bar.value=read;
   const cardTop=el('div',null,'item');cardTop.replaceChildren(head,el('div',`${read} of ${who.goal} books this year · ${fCount} ${fCount===1?'friend':'friends'}`,'meta-line'),bar);
-  const medalStrip=buildMedalStrip(id);
-  if(medalStrip){
-    const mBox=el('div',null,'item');
-    const count=(D.medals||[]).filter(m=>m.user_id===id).length;
-    mBox.append(el('strong',`Medals (${count})`),medalStrip);
-    cardTop.after?.(mBox);
+  if(isFriend){
+    const acts=el('div',null,'solo-actions');
+    acts.append(btn(profileChallengeOpenFor===id?'Close challenge':'Challenge friend',()=>{
+      profileChallengeOpenFor=profileChallengeOpenFor===id?null:id;
+      render();
+    },'primary-cta'));
+    cardTop.append(acts);
+    if(profileChallengeOpenFor===id){
+      const picker=el('div',null,'buddy-picker');
+      const sel=field('Choose a challenge','select');
+      for(const pr of CHALLENGE_PRESETS.filter(x=>x.buddy)){
+        const o=el('option',`${pr.medal} ${pr.title}`);
+        o.value=pr.title;sel.append(o);
+      }
+      const isSending=()=>inflightInvites.has(`${id}|${sel.value}`);
+      const sendBtn=btn('Send challenge',()=>sendBuddyInvite(id,sel.value,()=>{profileChallengeOpenFor=null;go('challenges')}),'primary-cta');
+      const syncLock=()=>{
+        const busy=isSending();
+        sendBtn.disabled=busy;
+        sendBtn.textContent=busy?'Sending…':'Send challenge';
+      };
+      sel.onchange=syncLock;
+      syncLock();
+      picker.append(sel,sendBtn);
+      cardTop.append(picker);
+    }
   }
   const out=[cardTop];
+  const medalStrip=buildMedalStrip(id);
   if(medalStrip){
     const count=(D.medals||[]).filter(m=>m.user_id===id).length;
     const mBox=el('div',null,'item');
