@@ -733,10 +733,17 @@ function challengeView(){
     if(!who)return card;
     const head=el('div',null,'row');head.append(avatar(who),el('strong',who.username,'grow'));card.append(head);
     if(on){
-      const a=streak(uid,c.start_date),b=streak(id,c.start_date),m=Math.max(1,a,b),box=el('div',null,'vs-box');
-      for(const [id2,lbl,v] of [[uid,'You',a],[id,who.username,b]]){const d=D.days.some(x=>x.user_id===id2&&x.day===today),r=el('div',null,'vs-row'),tr=el('div',null,'vs-track'),fl=el('div',null,'vs-fill'+(v>=m&&v>0?' lead':''));fl.style.width=Math.round(v/m*100)+'%';tr.append(fl);r.append(el('span',lbl+(d?' · today':''),'vs-lbl'),tr,el('strong',${f} ,'vs-val'));box.append(r)}
-      card.append(box,el('small','Since '+new Date(c.start_date).toLocaleDateString()));
-    }
+      for(const [p,label] of [[uid,'You'],[id,who.username]]){
+        const row=el('div',null,'row'),done=D.days.some(d=>d.user_id===p&&d.day===today);
+        row.append(el('span',label+(done?' · today':''),'grow'),el('strong','🔥 '+streak(p,c.start_date)));card.append(row);
+      }
+      card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
+    }else if(c.challenger_id===uid)card.append(el('p','Waiting for them to accept.'));
+    else card.append(el('p','Challenges you to a reading streak.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
+    const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'small ghost');
+    card.append(end);return card;
+  });
+  const free=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id).filter(id=>!taken.has(id));
   const pickFriend=field('Friend to challenge','select');
   for(const id of free){const o=el('option',D.people.get(id)?.username||'Friend');o.value=id;pickFriend.append(o)}
   const invite=free.length?[pickFriend,btn('Send challenge',()=>run(db.from('challenges').insert({opponent_id:pickFriend.value})))]:[el('p','Add a friend to start a new challenge.')];
