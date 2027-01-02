@@ -218,4 +218,27 @@ create policy "read own and challengers" on public.reading_days for select to au
         and reading_days.day >= c.start_date
     )
   );
+-- Upgrade 7: Shared buddy-read book + public accepted friend count RPC
 
+alter table public.challenges
+  add column if not exists book_title text;
+
+create or replace function public.friend_counts(user_ids uuid[])
+returns table(user_id uuid, friend_count bigint)
+language sql
+security definer
+set search_path = public
+as $$
+  with accepted as (
+    select requester_id as u from public.friendships where status = 'accepted'
+    union all
+    select addressee_id as u from public.friendships where status = 'accepted'
+  )
+  select id as user_id, count(a.u)::bigint as friend_count
+  from unnest(user_ids) as id
+  left join accepted a on a.u = id
+  group by id;
+$$;
+
+revoke all on function public.friend_counts(uuid[]) from public;
+grant execute on function public.friend_counts(uuid[]) to authenticated;
