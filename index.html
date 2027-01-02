@@ -461,6 +461,9 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 .shelf-tabs button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink)}
 #view button:not(.dots *){min-height:40px!important}
 .tile .noimg{font-size:.6rem;line-height:1.2;padding:.35rem;box-sizing:border-box;overflow:hidden}
+.top-meta[hidden]{display:none!important}
+#auth.signing button[value="login"]{background:none;color:var(--muted);border:0;order:2}
+#auth.signing button[value="signup"]{background:var(--ink);color:var(--bg)}
 </style>
 </head>
 <body>
@@ -478,6 +481,8 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
   <p style="margin:0 0 .75rem;color:var(--muted);font-size:.88rem">Track streaks, shared notes, and reading lists.</p>
   <input id="email" placeholder="Email or username" required aria-label="Email or username">
   <input id="password" type="password" placeholder="Password (6+ characters)" minlength="6" required aria-label="Password">
+  <input id="mail" type="email" placeholder="Email (optional)" aria-label="Email (optional)" hidden>
+  <p id="mailNote" hidden style="margin:.25rem 0 .5rem;color:var(--muted);font-size:.85rem">Email is optional. Password reset by email isn’t set up yet, so if you forget your password, contact me.</p>
   <button value="login">Log in</button>
   <button value="signup">Create account</button>
 </form>
@@ -692,7 +697,7 @@ async function uploadAvatar(file){
 }
 function profileForm(p,button,done){
   const box=el('div',null,'item'),name=field('Username'),pic=field('Profile picture'),goal=field('Books to read this year');
-  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:'';goal.type='number';goal.min=1;goal.max=999;goal.value=p?p.goal:12;
+  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:pendingName;goal.type='number';goal.min=1;goal.max=999;goal.value=p?p.goal:12;
   const presets=el('div',null,'solo-actions');
   for(const n of [6,12,24,50])presets.append(btn(n+' books',()=>{goal.value=n;goal.focus()},'ghost'));
   box.append(el('label','Username'),name,el('label','Profile picture (optional)'),pic,el('label','Yearly goal (finished books this year)'),goal,el('div','Counts books marked finished in the current calendar year. You can change this anytime.','note-preview'),presets,btn(button,async()=>{const username=name.value.trim();if(!username||username.includes('@'))return say('Pick a username without @.');const values={username,goal:Math.min(999,Math.max(1,Math.round(+goal.value||12)))};if(!await run(p?db.from('profiles').update(values).eq('id',uid):db.from('profiles').insert({id:uid,...values})))return;if(pic.files[0])await uploadAvatar(pic.files[0]);done()}));
@@ -1489,24 +1494,39 @@ $('topAdd').onclick=()=>{
   go(uid);
   setTimeout(()=>$('bookSearchInput')?.focus(),50);
 };
+let signingUp=false,pendingName='';
+const hiddenEmail=name=>name.toLowerCase()+'@noemail.passion4dedication.github.io';
+const simpleName=name=>/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/i.test(name)&&name.length>=3&&name.length<=30;
+function setSignup(on){
+  signingUp=on;say('');$('auth').classList.toggle('signing',on);$('mail').hidden=$('mailNote').hidden=!on;
+  const id=$('email'),[back,create]=$('auth').querySelectorAll('button');
+  id.placeholder=on?'Username':'Email or username';id.setAttribute('aria-label',id.placeholder);
+  back.textContent=on?'Back to log in':'Log in';create.textContent=on?'Sign up':'Create account';
+}
 $('auth').onsubmit=async e=>{
   e.preventDefault();
-  const login={email:$('email').value.trim(),password:$('password').value};
-  const signup=e.submitter&&e.submitter.value==='signup';
+  const pressed=e.submitter&&e.submitter.value,id=$('email').value.trim(),password=$('password').value;
   let error;
-  if(signup){
-    if(!login.email.includes('@'))return say('Enter an email address to create an account.');
-    ({error}=await db.auth.signUp(login));
-  }else if(login.email.includes('@')){
-    ({error}=await db.auth.signInWithPassword(login));
+  if(signingUp){
+    if(!simpleName(id))return say('Username: 3 to 30 letters, numbers, dots, - or _.');
+    pendingName=id;
+    ({error}=await db.auth.signUp({email:$('mail').value.trim()||hiddenEmail(id),password}));
+    if(error&&/already/i.test(error.message))return say('That username or email is already in use.');
+  }else if(id.includes('@')){
+    ({error}=await db.auth.signInWithPassword({email:id,password}));
   }else{
-    const r=await db.functions.invoke('login',{body:{username:login.email,password:login.password}});
-    if(r.error)return say(r.error.context&&r.error.context.status===401?'Wrong username or password.':'Username login is not available. Use your email.');
-    ({error}=await db.auth.setSession(r.data));
+    const r=await db.functions.invoke('login',{body:{username:id,password}});
+    if(!r.error)({error}=await db.auth.setSession(r.data));
+    else if(!simpleName(id)||(await db.auth.signInWithPassword({email:hiddenEmail(id),password})).error)return say('Wrong username or password.');
   }
   if(error)return say(error.message);
-  $('password').value='';view='feed';load();
+  $('password').value='';view='feed';setSignup(false);load();
 };
+$('auth').querySelectorAll('button').forEach(b=>b.addEventListener('click',ev=>{
+  if(b.value==='signup'&&!signingUp){ev.preventDefault();setSignup(true)}
+  else if(b.value==='login'&&signingUp){ev.preventDefault();setSignup(false)}
+}));
+$('auth').addEventListener('keydown',ev=>{if(signingUp&&ev.key==='Enter'&&ev.target.tagName==='INPUT'){ev.preventDefault();$('auth').requestSubmit($('auth').querySelector('button[value="signup"]'))}});
 $('logout').onclick=async()=>{await db.auth.signOut();open.clear();load()};
 $('toFeed').onclick=()=>go('feed');$('toCh').onclick=()=>go('challenges');$('toFriends').onclick=()=>go('friends');$('toMe').onclick=()=>go(uid);
 async function refresh(){
