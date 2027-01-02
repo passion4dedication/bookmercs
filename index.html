@@ -552,8 +552,15 @@ async function load(){
   ].filter(Boolean));
   const p=await db.from('profiles').select('*').in('id',[...ids]);
   if(p.error)return say(p.error.message);
-  const r=await db.from('reading_days').select('*').order('day',{ascending:false}).limit(5000);
-  D={f,books,comments,cheers,notes,ch:chData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x]))};
+  const p=await db.from('profiles').select('*').in('id',[...ids]);
+  if(p.error)return say(p.error.message);
+  const [r,fc]=await Promise.all([
+    db.from('reading_days').select('*').order('day',{ascending:false}).limit(5000),
+    ids.size?db.rpc('friend_counts',{user_ids:[...ids]}):Promise.resolve({data:[]})
+  ]);
+  if(fc.error)console.warn('friend_counts rpc:',fc.error.message);
+  const friendCounts=new Map((fc.data||[]).map(x=>[x.user_id,Number(x.friend_count)||0]));
+  D={f,books,comments,cheers,notes,ch:chData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x])),friendCounts};
   render();
 }
 async function run(request){
