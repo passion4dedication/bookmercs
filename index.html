@@ -737,9 +737,40 @@ const CHALLENGE_PRESETS=[
   {title:'Genre Explorer',target:'Read 1 book outside your usual genre'}
 ];
 
-function friendCountFor(id){
-  if(D.friendCounts&&D.friendCounts.has(id))return D.friendCounts.get(id);
-  return D.f.filter(r=>r.status==='accepted'&&(r.requester_id===id||r.addressee_id===id)).length;
+function buddyReadSection(c,otherId,who){
+  const box=el('div',null,'buddy-box');
+  const saved=c.book_title||'';
+  const pool=new Map();
+  for(const b of D.books.filter(x=>x.user_id===uid||x.user_id===otherId)){
+    const k=plain(b.title);
+    if(k&&!pool.has(k))pool.set(k,b.title);
+  }
+  const sel=field('Pick a shared buddy-read book','select');
+  const emptyOpt=el('option','Choose a buddy-read book…');emptyOpt.value='';sel.append(emptyOpt);
+  for(const title of pool.values()){
+    const o=el('option',title);o.value=title;if(title===saved)o.selected=true;sel.append(o);
+  }
+  sel.onchange=()=>run(db.from('challenges').update({book_title:sel.value||null}).eq('id',c.id));
+
+  box.append(el('strong','Buddy read'));
+  if(saved){
+    const findPct=u=>{
+      const hit=D.books.find(b=>b.user_id===u&&plain(b.title)===plain(saved));
+      return hit?hit.percent:null;
+    };
+    for(const [u,label] of [[uid,'You'],[otherId,who.username]]){
+      const pct=findPct(u);
+      const r=el('div',null,'buddy-row');
+      r.append(el('span',label),el('span',pct===null?'Not on shelf':pct+'%'));
+      box.append(r);
+      if(pct!==null){
+        const bar=el('progress');bar.max=100;bar.value=pct;box.append(bar);
+      }
+    }
+  }
+  if(pool.size)box.append(sel);
+  else box.append(el('div','Add a book to pick a buddy read.','note-preview'));
+  return box;
 }
 
 function challengeView(){
@@ -990,6 +1021,7 @@ function friendsView(){
   return [name,btn('Send request',()=>request(name.value)),el('p','Invite link'),link,btn('Copy',()=>{link.select();navigator.clipboard.writeText(link.value).catch(()=>{})},'small ghost'),...rows];
 }
 function friendCountFor(id){
+  if(D.friendCounts&&D.friendCounts.has(id))return D.friendCounts.get(id);
   return D.f.filter(r=>r.status==='accepted'&&(r.requester_id===id||r.addressee_id===id)).length;
 }
 function profileView(id){
