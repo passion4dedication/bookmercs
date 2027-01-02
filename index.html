@@ -223,7 +223,7 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .item>.row+.row{margin-top:.78rem;align-items:flex-start}
 .grow{flex:1;min-width:0}
 
-.meta-line{display:flex;align-items:center;gap:.45rem;margin-top:.22rem;font-size:.82rem;color:var(--muted)}
+.meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin-top:.22rem;font-size:.82rem;color:var(--muted)}
 .pill{
   padding:.12rem .5rem;
   border-radius:999px;
@@ -235,7 +235,11 @@ label{display:block;margin-top:.6rem;font-size:.82rem;color:var(--muted);font-we
 .item img:not(.avatar){width:62px;height:94px;object-fit:cover;flex:none;border-radius:6px}
 .item strong{font-size:1rem;font-weight:600;line-height:1.25}
 .item .author{color:var(--muted);font-size:.85rem}
-.item .quote{margin:.45rem 0 0;color:var(--ink);font-size:.88rem;opacity:.88}
+.item .quote{margin:.45rem 0 0;color:var(--ink);font-size:.88rem;opacity:.92}
+.item .note-preview{margin:.35rem 0 0;color:var(--muted);font-size:.83rem}
+
+.comments-preview{margin-top:.55rem;padding:.5rem .65rem;background:var(--surface-2);border-radius:var(--radius-md);font-size:.82rem}
+.comments-preview p{margin:.18rem 0;color:var(--ink)}
 
 progress{
   appearance:none;
@@ -282,6 +286,7 @@ progress::-moz-progress-bar{background:var(--mark)}
   background:var(--surface-2);
   color:var(--ink);
 }
+.card-actions button.primary-cta{background:var(--mark);color:var(--bg)}
 .card-actions button.active-cheer{background:var(--mark-soft);color:var(--ink)}
 .drawer{margin-top:.58rem;padding:.75rem;background:var(--surface-2);border-radius:var(--radius-md)}
 .drawer p{margin:.35rem 0;font-size:.86rem}
@@ -326,19 +331,15 @@ button.tile{
   align-items:center;
   justify-content:center;
   min-width:0;
-  padding:.35rem;
-  font-size:.7rem;
-  line-height:1.2;
-  text-align:center;
-  word-break:break-word;
   padding:.45rem;
-  background:linear-gradient(160deg,var(--surface-2),var(--surface));
-  border:1px solid var(--line);
   font-size:.72rem;
   font-weight:600;
   color:var(--ink);
   text-align:center;
   line-height:1.25;
+  word-break:break-word;
+  background:linear-gradient(160deg,var(--surface-2),var(--surface));
+  border:1px solid var(--line);
   display:-webkit-box;
   -webkit-line-clamp:4;
   -webkit-box-orient:vertical;
@@ -387,7 +388,6 @@ button.tile{
 
 .pop{position:fixed;top:40%;left:50%;font-size:2rem;pointer-events:none;z-index:40}
 .footer-actions{margin-top:2rem;text-align:center}
-/* comfortable touch targets */
 button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-size:.95rem;border-radius:999px}
 #hits .item button.small{width:100%;margin:.6rem 0 0;justify-content:center;text-align:center;background:var(--ink);color:var(--bg);border:1px solid var(--ink);font-weight:600}
 #hits .item button.small+button.small{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
@@ -396,6 +396,8 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 #hits .choice button[aria-pressed="true"]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 18%,var(--surface-2))}
 #hits .choice button.done-link{grid-column:1/-1;min-height:40px;font-size:.85rem;font-weight:500}
 #topAdd{min-height:44px;padding:.6rem 1.15rem;font-size:.95rem;font-weight:700;border-radius:999px;background:var(--mark);color:var(--bg);border:0}
+.preset-grid{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.preset-grid button{width:auto;margin:0;padding:.42rem .75rem;font-size:.8rem;background:var(--surface-2);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -497,8 +499,28 @@ function avatar(p){
 let uid,D,view='feed',timer,seq=0,open=new Set(),invite=new URLSearchParams(location.search).get('invite');
 const me=()=>D&&D.people.get(uid),now=()=>new Date().toISOString();
 const seenKey=()=>`bookmercs_seen_${uid}`;
+const soundKey=()=>`bookmercs_sound_${uid}`;
+const soundOn=()=>{try{return localStorage.getItem(soundKey())!=='off'}catch{return true}};
+const toggleSound=()=>{try{localStorage.setItem(soundKey(),soundOn()?'off':'on')}catch{}render()};
+const soloKey=()=>`bookmercs_solo_challenges_${uid}`;
+const getSolo=()=>{try{return JSON.parse(localStorage.getItem(soloKey())||'[]')}catch{return []}};
+const setSolo=list=>{try{localStorage.setItem(soloKey(),JSON.stringify(list))}catch{}};
 const getSeen=()=>{try{return localStorage.getItem(seenKey())||'1970-01-01T00:00:00.000Z'}catch{return '1970-01-01T00:00:00.000Z'}};
 const markAllSeen=()=>{try{localStorage.setItem(seenKey(),now())}catch{}notifExpanded=false;renderNotifBar()};
+
+function playChime(){
+  if(!soundOn())return;
+  try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)return;
+    const ctx=new Ctx(),o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='triangle';o.frequency.setValueAtTime(587.33,ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(880,ctx.currentTime+0.16);
+    g.gain.setValueAtTime(0.08,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.35);
+    o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.36);
+  }catch{}
+}
 
 async function load(){
   const {data:{session}}=await db.auth.getSession();
@@ -526,439 +548,4 @@ async function load(){
   const p=await db.from('profiles').select('*').in('id',[...ids]);
   if(p.error)return say(p.error.message);
   const r=await db.from('reading_days').select('*').order('day',{ascending:false}).limit(5000);
-  D={f,books,comments,cheers,notes,ch:chData,days:r.data||[],people:new Map(p.data.map(x=>[x.id,x]))};
-  render();
-}
-async function run(request){
-  say('');const {error}=await request;
-  if(error){say(error.code==='23505'?'Already done or taken.':error.message);return false}
-  await load();return true;
-}
-const save=(b,changes)=>run(db.from('books').update({...changes,updated_at:now()}).eq('id',b.id));
-
-function celebrate(){
-  for(let i=0;i<28;i++){
-    const p=el('span',['🎉','📚','⭐','✨'][i%4],'pop');document.body.append(p);
-    p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.random()*400-200}px,${Math.random()*500-200}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:1600,easing:'ease-out'}).onfinish=()=>p.remove();
-  }
-}
-async function finish(b){if(await save(b,{status:'done',percent:100,finished_at:now()}))celebrate()}
-
-async function uploadAvatar(file){
-  const img=await createImageBitmap(file),size=Math.min(img.width,img.height),c=document.createElement('canvas');
-  c.width=c.height=256;
-  c.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,256,256);
-  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),store=db.storage.from('avatars'),path=uid+'.jpg';
-  const up=await store.upload(path,blob,{upsert:true,contentType:'image/jpeg'});
-  if(up.error)return say(up.error.message);
-  await run(db.from('profiles').update({avatar_url:store.getPublicUrl(path).data.publicUrl+'?v='+Date.now()}).eq('id',uid));
-}
-function profileForm(p,button,done){
-  const box=el('div',null,'item'),name=field('Username'),pic=field('Profile picture'),goal=field('Books to read this year');
-  pic.type='file';pic.accept='image/*';name.maxLength=30;name.value=p?p.username:'';goal.type='number';goal.min=1;goal.value=p?p.goal:12;
-  box.append(el('label','Username'),name,el('label','Profile picture (optional)'),pic,el('label','Yearly reading goal'),goal,btn(button,async()=>{
-    const username=name.value.trim();if(!username||username.includes('@'))return say('Pick a username without @.');
-    const values={username,goal:Math.max(1,+goal.value||12)};
-    if(!await run(p?db.from('profiles').update(values).eq('id',uid):db.from('profiles').insert({id:uid,...values})))return;
-    if(pic.files[0])await uploadAvatar(pic.files[0]);
-    done();
-  }));
-  return box;
-}
-
-const cache=new Map();
-async function google(t){
-  const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&key='+GOOGLE_KEY+'&q='+encodeURIComponent(t));
-  if(!r.ok)throw 0;
-  return ((await r.json()).items||[]).map(({volumeInfo:v})=>({title:v.title,author:(v.authors||[])[0]||'',year:(v.publishedDate||'').slice(0,4),cover:null,url:v.imageLinks&&v.imageLinks.thumbnail.replace('http:','https:')}));
-}
-async function search(t){
-  if(cache.has(t))return cache.get(t);
-  let list=[],failed=false;
-  for(let i=0;i<2;i++){
-    try{list=pick(await find(t));failed=false;break}
-    catch(e){failed=true;if(i===0)await new Promise(r=>setTimeout(r,800))}
-  }
-  if((failed||list.length<3)&&GOOGLE_KEY){
-    try{
-      const seen=new Set(list.map(x=>plain(x.title)));
-      list=list.concat((await google(t)).filter(x=>!seen.has(plain(x.title)))).slice(0,8);failed=false;
-    }catch(e){}
-  }
-  if(failed)throw 0;
-  cache.set(t,list);return list;
-}
-function searchBox(){
-  const box=el('div'),q=field('Search books to add'),hits=el('div'),own=btn("Can't find it? Add what I typed",()=>q.value.trim()&&choose({title:q.value.trim(),author:'',cover:null}),'link');
-  q.id='bookSearchInput';
-  hits.id='hits';
-  function choose(x){
-    clearTimeout(timer);seq++;
-    const panel=el('div',null,'item'),status={value:'reading'},choice=el('div',null,'choice'),pct=field('How far are you? (%)'),rate=field('Rating','select'),year=el('input'),yl=el('label','I finished it this year '),extra=el('div');
-    const picks=[['want','I want to read',''],['reading','I’m reading',''],['done','I already finished it','done-link']].map(([v,t,cls])=>{
-      const o=btn(t,()=>{status.value=v;status.onchange()},cls);o.dataset.v=v;return o});
-    choice.append(...picks);
-    for(let i=0;i<=5;i++){const o=el('option',i?'★'.repeat(i):'No rating');o.value=i||'';rate.append(o)}
-    pct.type='number';pct.min=0;pct.max=99;year.type='checkbox';year.style.width='auto';yl.append(year);
-    status.onchange=()=>picks.forEach(o=>o.setAttribute('aria-pressed',o.dataset.v===status.value))||extra.replaceChildren(...status.value==='reading'?[el('label','How far are you? (%)'),pct]:status.value==='done'?[rate,yl]:[]);
-    status.onchange();
-    panel.append(el('strong',x.title),el('div',x.author,'author'),choice,extra,btn('Add book',async()=>{
-      const st=status.value,p=Math.round(+pct.value);
-      if(st==='reading'&&(pct.value===''||!(p>=0&&p<100)))return say('Enter how far you are, from 0 to 99.');
-      q.value='';hits.replaceChildren();
-      if(await run(db.from('books').insert({title:x.title,author:x.author,cover_id:x.cover,...(x.url&&{cover_url:x.url}),status:st,percent:st==='done'?100:st==='reading'?p:0,rating:st==='done'?+rate.value||null:null,finished_at:st==='done'&&year.checked?now():null})))say('Added '+x.title);
-    }),btn('Cancel',()=>hits.replaceChildren(),'small ghost'));
-    hits.replaceChildren(panel);
-  }
-  q.oninput=()=>{
-    clearTimeout(timer);const n=++seq,t=q.value.trim().toLowerCase();hits.replaceChildren();say('');
-    if(t.length<3)return;
-    timer=setTimeout(async()=>{
-      try{
-        const list=await search(t);
-        if(n!==seq)return;
-        hits.replaceChildren(...list.map(x=>{
-          const b=btn('',()=>choose(x),''),pic=x.url||x.cover?cover(x.url||x.cover):el('span'),text=el('span');pic.className='pic';
-          text.append(el('strong',x.title),el('small',x.author),el('small',x.year));b.append(pic,text);return b;
-        }));
-        if(!list.length)say('No match found.');
-      }catch(e){if(n===seq)say('Book search is busy. Wait a moment and type again, or add what you typed.')}
-    },600);
-  };
-  box.append(q,hits,own);return box;
-}
-
-const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
-const prevDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d-1).toLocaleDateString('en-CA')};
-function streak(id,from){
-  const days=new Set(D.days.filter(x=>x.user_id===id&&x.day>=from).map(x=>x.day));
-  let k=days.has(dayKey())?dayKey():dayKey(1),n=0;
-  while(days.has(k)){n++;k=prevDay(k)}
-  return n;
-}
-function getNotifications(){
-  if(!D||!uid)return {items:[],friendCount:0,chCount:0};
-  const seen=getSeen();
-  const items=[];
-  const friendReqs=D.f.filter(r=>r.status!=='accepted'&&r.addressee_id===uid);
-  for(const r of friendReqs){
-    const who=D.people.get(r.requester_id);
-    items.push({text:`Friend request from ${who?who.username:'someone'}`,meta:'Friends',action:()=>go('friends')});
-  }
-  const chReqs=D.ch.filter(c=>c.status!=='accepted'&&c.opponent_id===uid);
-  for(const c of chReqs){
-    const who=D.people.get(c.challenger_id);
-    items.push({text:`${who?who.username:'Someone'} challenged you`,meta:'Streaks',action:()=>go('challenges')});
-  }
-  const myBooks=new Map(D.books.filter(b=>b.user_id===uid).map(b=>[b.id,b]));
-  const recentComments=D.comments.filter(c=>c.user_id!==uid&&myBooks.has(c.book_id)&&(c.created_at||'')>seen);
-  for(const c of recentComments.slice(-5).reverse()){
-    const who=D.people.get(c.user_id);
-    const b=myBooks.get(c.book_id);
-    items.push({text:`${who?who.username:'Someone'} commented on ${b.title}`,meta:'Comment',action:()=>{open.add('com'+b.id);go(uid)}});
-  }
-  const recentCheers=D.cheers.filter(ch=>ch.user_id!==uid&&myBooks.has(ch.book_id)&&ch.created_at&&ch.created_at>seen);
-  for(const ch of recentCheers.slice(-5).reverse()){
-    const who=D.people.get(ch.user_id);
-    const b=myBooks.get(ch.book_id);
-    items.push({text:`${who?who.username:'Someone'} cheered ${b.title}`,meta:'Cheer',action:()=>go(uid)});
-  }
-  return {items,friendCount:friendReqs.length,chCount:chReqs.length};
-}
-function renderNotifBar(){
-  const bar=$('notifBar');
-  const {items,friendCount,chCount}=getNotifications();
-  const setBadge=(id,label,count)=>{
-    const b=$(id);
-    b.replaceChildren(...[b.querySelector('svg'),el('span',label)].filter(Boolean));
-    if(count>0)b.append(el('span',String(count),'badge'));
-  };
-  setBadge('toFriends','Friends',friendCount);
-  setBadge('toCh','Streaks',chCount);
-  if(!items.length||!me()||!me().onboarded){bar.hidden=true;bar.replaceChildren();return}
-  bar.hidden=false;
-
-  const strip=el('button',null,'notif-strip');strip.type='button';
-  const preview=items.slice(0,2).map(i=>i.text).join(' · ');
-  strip.append(el('span',`${items.length} notification${items.length===1?'':'s'}`),el('small',notifExpanded?'Hide':preview));
-  strip.onclick=()=>{notifExpanded=!notifExpanded;renderNotifBar()};
-
-  const panel=el('div',null,'notif-panel');panel.hidden=!notifExpanded;
-  for(const it of items.slice(0,6)){
-    const row=el('button',null,'notif-item');row.type='button';
-    row.onclick=()=>{notifExpanded=false;it.action()};
-    row.append(el('span',it.text),el('small',it.meta));
-    panel.append(row);
-  }
-  const foot=el('div',null,'notif-foot');
-  foot.append(btn('Mark read',markAllSeen));
-  panel.append(foot);
-
-  bar.replaceChildren(strip,panel);
-}
-function challengeView(){
-  const today=dayKey(),mine=D.days.find(x=>x.user_id===uid&&x.day===today),min=field('Minutes read today (optional)');
-  min.type='number';min.min=0;min.max=1440;min.value=mine&&mine.minutes!=null?mine.minutes:'';
-  const check=el('div',null,'item');
-  check.append(min,btn(mine?'✓ Checked in · Save minutes':'I read today',async()=>{
-    const minutes=min.value===''?null:Math.round(+min.value);
-    if(minutes!==null&&!(minutes>=0&&minutes<=1440))return say('Minutes must be 0 to 1440.');
-    if(await run(db.from('reading_days').upsert({user_id:uid,day:today,minutes}))&&!mine)celebrate();
-  }));
-  const other=c=>c.challenger_id===uid?c.opponent_id:c.challenger_id,taken=new Set(D.ch.map(other));
-  const cards=D.ch.map(c=>{
-    const id=other(c),who=D.people.get(id),card=el('div',null,'item'),on=c.status==='accepted';
-    if(!who)return card;
-    const head=el('div',null,'row');head.append(avatar(who),el('strong',who.username,'grow'));card.append(head);
-    if(on){
-      for(const [p,label] of [[uid,'You'],[id,who.username]]){
-        const row=el('div',null,'row'),done=D.days.some(d=>d.user_id===p&&d.day===today);
-        row.append(el('span',label+(done?' · today':''),'grow'),el('strong','🔥 '+streak(p,c.start_date)));card.append(row);
-      }
-      card.append(el('small','Since '+new Date(c.start_date).toLocaleDateString()));
-    }else if(c.challenger_id===uid)card.append(el('p','Waiting for them to accept.'));
-    else card.append(el('p','Challenges you to a reading streak.'),btn('Accept',()=>run(db.from('challenges').update({status:'accepted',start_date:today}).eq('id',c.id))));
-    const end=btn(on?'End challenge':c.challenger_id===uid?'Cancel':'Decline',()=>{if(end.textContent!=='Tap again')return end.textContent='Tap again';run(db.from('challenges').delete().eq('id',c.id))},'small ghost');
-    card.append(end);return card;
-  });
-  const free=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id).filter(id=>!taken.has(id));
-  const pickFriend=field('Friend to challenge','select');
-  for(const id of free){const o=el('option',D.people.get(id)?.username||'Friend');o.value=id;pickFriend.append(o)}
-  const invite=free.length?[pickFriend,btn('Send challenge',()=>run(db.from('challenges').insert({opponent_id:pickFriend.value})))]:[el('p','Add a friend to start a new challenge.')];
-  return [el('h2','Today'),check,el('h2','Your challenges'),...(cards.length?cards:[el('p','No challenges yet.')]),el('h2','New challenge'),...invite];
-}
-const found=new Map();
-async function lookupCover(b){
-  const key='cover:'+b.title+'|'+(b.author||'');
-  if(!found.has(key))found.set(key,(async()=>{
-    try{const c=localStorage.getItem(key);if(c)return c}catch(e){}
-    const q=b.title+' '+(b.author||'');let url='';
-    try{const d=(await find(q)).find(x=>x.cover_i||(x.editions&&x.editions.docs[0]&&x.editions.docs[0].cover_i));
-      if(d)url=`https://covers.openlibrary.org/b/id/${d.cover_i||d.editions.docs[0].cover_i}-M.jpg`}catch(e){}
-    if(!url)try{const g=(await google(q)).find(x=>x.url);if(g)url=g.url}catch(e){}
-    if(url)try{localStorage.setItem(key,url)}catch(e){}
-    return url;
-  })());
-  return found.get(key);
-}
-// stored cover_url, then cover_id, then a title search; the title plate stays if all fail
-function coverFor(b){
-  const plate=el('span',b.title,'noimg'),sources=[b.cover_url,b.cover_id].filter(Boolean);
-  const box=el('span',null,'coverbox');box.append(plate);
-  let searched=false;
-  const next=async()=>{
-    let src=sources.shift();
-    if(!src&&!searched){searched=true;src=await lookupCover(b)}
-    if(!src)return box.replaceChildren(plate);
-    const img=cover(src);img.onerror=next;
-    if(!String(src).startsWith('http'))img.src+='?default=false';
-    box.replaceChildren(img);
-  };
-  next();return box;
-}
-function nowReading(){
-  const row=el('div',null,'strip');
-  for(const b of D.books.filter(b=>b.status==='reading')){
-    const who=D.people.get(b.user_id);if(!who)continue;
-    const t=btn('',()=>go(b.user_id),'tile'),bar=el('progress');bar.max=100;bar.value=b.percent;
-    t.append(
-      coverFor(b),
-      el('small',b.title),
-      bar,
-      el('span',b.user_id===uid?'You':who.username,'who-sub'),
-      el('span',b.percent+'%','pct-sub')
-    );
-    row.append(t);
-  }
-  return row.children.length?row:el('p','Nobody is reading right now.');
-}
-function ago(t){
-  const m=Math.floor((Date.now()-new Date(t))/60000);
-  if(m<1)return 'just now';
-  if(m<60)return m+(m===1?' min ago':' mins ago');
-  const h=Math.floor(m/60);if(h<24)return h+(h===1?' hour ago':' hours ago');
-  const d=Math.floor(h/24);if(d<7)return d+(d===1?' day ago':' days ago');
-  return new Date(t).toLocaleDateString();
-}
-function card(b){
-  const who=D.people.get(b.user_id)||{username:'Someone'},mine=b.user_id===uid,c=el('div',null,'item'),top=el('div',null,'row'),info=el('div',null,'grow');
-  const head=el('div',null,'row'),name=btn(mine?'You':who.username,()=>go(b.user_id),'link');
-  head.append(avatar(who),name,el('small',ago(b.updated_at)));
-  const state=b.status==='want'?'Wants to read':b.status==='done'?'Finished'+(b.rating?' · '+'★'.repeat(b.rating):''):b.percent+'%';
-  info.append(el('strong',b.title),el('div',b.author||'','author'));
-  const meta=el('div',null,'meta-line');meta.append(el('span',state,'pill'));info.append(meta);
-  if(b.status==='reading'){const bar=el('progress');bar.max=100;bar.value=b.percent;info.append(bar)}
-  if(b.review)info.append(el('p','“'+b.review+'”','quote'));
-  top.append(coverFor(b));
-  top.append(info);c.append(head,top);
-
-  const yours=D.books.find(x=>x.user_id===uid&&x.title===b.title);
-  const notes=D.notes.filter(n=>n.book_id===b.id&&(mine||n.shared));
-  const cheers=D.cheers.filter(x=>x.book_id===b.id),cheered=cheers.some(x=>x.user_id===uid);
-  const comments=D.comments.filter(x=>x.book_id===b.id);
-
-  const actions=el('div',null,'card-actions');
-  const cheerBtn=btn('🔥 Cheer'+(cheers.length?' '+cheers.length:''),()=>run(cheered?db.from('cheers').delete().eq('book_id',b.id).eq('user_id',uid):db.from('cheers').insert({book_id:b.id})),'');
-  if(cheered)cheerBtn.classList.add('active-cheer');
-  actions.append(cheerBtn);
-
-  let redraw=null;
-  const openTab=key=>{
-    if(open.has(key))open.delete(key);
-    else{['edit','notes','com','more'].forEach(k=>open.delete(k+b.id));open.add(key)}
-    if(redraw)redraw();
-  };
-
-  actions.append(btn('Notes'+(notes.length?' '+notes.length:''),()=>openTab('notes'+b.id),''),btn('Comments'+(comments.length?' '+comments.length:''),()=>openTab('com'+b.id),''),btn('...',()=>openTab('more'+b.id),''));
-  c.append(actions);
-
-  redraw=()=>{
-    c.querySelectorAll('.drawer').forEach(d=>d.remove());
-    if(open.has('edit'+b.id)&&mine){
-      const pct=field('Percent read'),rate=field('Rating','select'),review=field('Write a review','textarea');
-      pct.type='number';pct.min=0;pct.max=100;pct.value=b.percent;review.value=b.review||'';
-      for(let i=0;i<=5;i++){const o=el('option',i?'★'.repeat(i):'No rating');o.value=i||'';rate.append(o)}
-      rate.value=b.rating||'';
-      const kids=[];
-      if(b.status==='want')kids.push(btn('Start reading',()=>save(b,{status:'reading'})));
-      if(b.status==='reading')kids.push(pct,btn('Update %',()=>{const v=Math.round(+pct.value);if(!(v>=0&&v<=100))return say('Enter 0 to 100.');v===100?finish(b):save(b,{percent:v})}),btn('Finished',()=>finish(b)));
-      kids.push(rate,review,btn('Save',()=>save(b,{rating:+rate.value||null,review:review.value.trim()||null})));
-      const del=btn('Remove',()=>{if(del.textContent!=='Tap again')return del.textContent='Tap again';run(db.from('books').delete().eq('id',b.id))},'small ghost');
-      kids.push(del);
-      const d=el('div',null,'drawer');d.append(...kids);c.append(d);
-    }else if(open.has('notes'+b.id)){
-      const kids=notes.map(n=>{
-        const locked=!mine&&(!yours||yours.percent<n.at_percent);
-        const p=el('p',(n.page?'p. '+n.page:n.at_percent+'%')+' · '+(locked?'Hidden until '+n.at_percent+'%':n.body));
-        if(mine)p.append(btn('×',()=>run(db.from('notes').delete().eq('id',n.id)),'tiny-x'));
-        return p;
-      });
-      if(!kids.length)kids.push(el('p','No notes yet.'));
-      if(mine){
-        const page=field('Page (optional)'),text=field('Note','textarea'),share=el('input'),label=el('label','Share with friends ');
-        page.type='number';share.type='checkbox';share.style.width='auto';label.append(share);
-        kids.push(page,text,label,btn('Add note',()=>text.value.trim()&&run(db.from('notes').insert({book_id:b.id,page:+page.value||null,at_percent:b.percent,shared:share.checked,body:text.value.trim()}))));
-      }
-      const d=el('div',null,'drawer');d.append(...kids);c.append(d);
-    }else if(open.has('com'+b.id)){
-      const kids=comments.map(x=>{
-        const p=el('p',(D.people.get(x.user_id)?.username||'Someone')+': '+x.body);
-        if(x.user_id===uid)p.append(btn('×',()=>run(db.from('comments').delete().eq('id',x.id)),'tiny-x'));
-        return p;
-      });
-      const say2=field('Write a comment');say2.maxLength=500;
-      kids.push(say2,btn('Post',()=>say2.value.trim()&&run(db.from('comments').insert({book_id:b.id,body:say2.value.trim()}))));
-      const d=el('div',null,'drawer');d.append(...kids);c.append(d);
-    }else if(open.has('more'+b.id)){
-      const kids=[];
-      if(mine)kids.push(btn('Edit book',()=>openTab('edit'+b.id)));
-      if(!mine&&!yours)kids.push(btn('+ List',()=>run(db.from('books').insert({title:b.title,author:b.author,cover_id:b.cover_id,...(b.cover_url&&{cover_url:b.cover_url}),status:'want'}))));
-      if(mine){const del=btn('Remove',()=>{if(del.textContent!=='Tap again')return del.textContent='Tap again';run(db.from('books').delete().eq('id',b.id))},'small ghost');kids.push(del)}
-      const d=el('div',null,'drawer');d.append(...kids);c.append(d);
-    }
-  };
-  redraw();
-  return c;
-}
-
-async function request(name){
-  const {data,error}=await db.from('profiles').select('id').eq('username',name.trim()).maybeSingle();
-  if(error||!data)return say('No user with that username.');
-  if(data.id===uid)return say('That is you.');
-  if(await run(db.from('friendships').insert({addressee_id:data.id}))){invite=null;render();say('Request sent.')}
-}
-function friendsView(){
-  const name=field("Friend's username"),link=field('Invite link');link.readOnly=true;link.value=location.origin+location.pathname+'?invite='+encodeURIComponent(me().username);
-  const rows=D.f.map(r=>{
-    const mine=r.requester_id===uid,id=mine?r.addressee_id:r.requester_id,who=D.people.get(id)||{username:'Someone'},row=el('div',null,'item person'),ok=r.status==='accepted';
-    const match=q=>q.eq('requester_id',r.requester_id).eq('addressee_id',r.addressee_id);
-    row.append(avatar(who),btn(who.username+(ok?'':mine?' · sent':' · pending'),()=>ok&&go(id),'link'));
-    if(!ok&&!mine)row.append(btn('Accept',()=>run(match(db.from('friendships').update({status:'accepted'})))));
-    const no=btn('Remove',()=>{if(no.textContent!=='Sure?')return no.textContent='Sure?';run(match(db.from('friendships').delete()))},'ghost');
-    row.append(no);return row;
-  });
-  return [name,btn('Send request',()=>request(name.value)),el('p','Invite link'),link,btn('Copy',()=>{link.select();navigator.clipboard.writeText(link.value).catch(()=>{})},'small ghost'),...rows];
-}
-function profileView(id){
-  const who=D.people.get(id),mine=id===uid,books=D.books.filter(b=>b.user_id===id);
-  const read=books.filter(b=>b.status==='done'&&new Date(b.finished_at).getFullYear()===new Date().getFullYear()).length;
-  const head=el('div',null,'row'),bar=el('progress');head.append(avatar(who),el('strong',who.username));bar.max=who.goal;bar.value=read;
-  const cardTop=el('div',null,'item');cardTop.replaceChildren(head,el('div',`${read} of ${who.goal} books this year`,'meta-line'),bar);
-  const out=[cardTop];
-  if(!mine){const titles=new Set(D.books.filter(b=>b.user_id===uid).map(b=>b.title)),both=books.filter(b=>titles.has(b.title));out.push(el('p','In common: '+(both.map(b=>b.title).join(', ')||'none yet')))}
-  if(mine){
-    const editBox=el('div',null,'item');
-    const toggle=btn('Edit profile',()=>{editBox.hidden=!editBox.hidden},'small ghost');
-    editBox.hidden=!open.has('profile');
-    editBox.append(profileForm(who,'Save',()=>{open.delete('profile');editBox.hidden=true;say('Saved.')}));
-    out.push(toggle,editBox,searchBox());
-  }
-  for(const [s,t] of [['reading','Reading'],['want','To read'],['done','Finished']]){
-    const list=books.filter(b=>b.status===s);if(list.length)out.push(el('h2',t),...list.map(card));
-  }
-  return out;
-}
-function setActiveNav(){
-  $('toFeed').classList.toggle('active',view==='feed');
-  $('toCh').classList.toggle('active',view==='challenges');
-  $('toFriends').classList.toggle('active',view==='friends');
-  $('toMe').classList.toggle('active',view===uid);
-}
-function go(v){view=v;say('');render();scrollTo(0,0)}
-function render(){
-  const p=me(),v=$('view'),onboarded=!!(p&&p.onboarded);
-  $('nav').hidden=!onboarded;
-  $('topMeta').hidden=!onboarded;
-  if(!p){$('notifBar').hidden=true;v.replaceChildren(el('h2','Step 1 · Profile'),profileForm(null,'Continue',render));return}
-  if(!p.onboarded){
-    $('notifBar').hidden=true;
-    const mine=D.books.filter(b=>b.user_id===uid);
-    v.replaceChildren(el('h2','Step 2 · Books'),searchBox(),...mine.map(b=>el('p','✓ '+b.title)),btn(mine.length?'Done':'Skip',()=>run(db.from('profiles').update({onboarded:true}).eq('id',uid))));return;
-  }
-  setActiveNav();
-  renderNotifBar();
-  if(view==='challenges')v.replaceChildren(...challengeView());
-  else if(view==='friends')v.replaceChildren(...friendsView());
-  else if(view!=='feed'&&D.people.has(view))v.replaceChildren(...profileView(view));
-  else{
-    const out=[el('h2','Reading now'),nowReading(),el('h2','Activity'),...D.books.slice(0,40).map(card)];
-    if(invite&&invite!==p.username)out.unshift(btn('Send friend request to '+invite,()=>request(invite)));
-    if(!D.books.length)out.push(el('p','Nothing here yet. Add a book under Me.'));
-    v.replaceChildren(...out);
-  }
-}
-$('topAdd').onclick=()=>{
-  go(uid);
-  setTimeout(()=>$('bookSearchInput')?.focus(),50);
-};
-$('auth').onsubmit=async e=>{
-  e.preventDefault();
-  const login={email:$('email').value.trim(),password:$('password').value};
-  const signup=e.submitter&&e.submitter.value==='signup';
-  let error;
-  if(signup){
-    if(!login.email.includes('@'))return say('Enter an email address to create an account.');
-    ({error}=await db.auth.signUp(login));
-  }else if(login.email.includes('@')){
-    ({error}=await db.auth.signInWithPassword(login));
-  }else{
-    const r=await db.functions.invoke('login',{body:{username:login.email,password:login.password}});
-    if(r.error)return say(r.error.context&&r.error.context.status===401?'Wrong username or password.':'Username login is not available. Use your email.');
-    ({error}=await db.auth.setSession(r.data));
-  }
-  if(error)return say(error.message);
-  $('password').value='';view='feed';load();
-};
-$('logout').onclick=async()=>{await db.auth.signOut();open.clear();load()};
-$('toFeed').onclick=()=>go('feed');$('toCh').onclick=()=>go('challenges');$('toFriends').onclick=()=>go('friends');$('toMe').onclick=()=>go(uid);
-async function refresh(){
-  const typing=[...$('view').querySelectorAll('input:not([readonly]),textarea,select')].some(i=>i===document.activeElement||(i.type!=='number'&&i.tagName!=='SELECT'&&i.type!=='checkbox'&&i.value&&i.closest('.drawer')===null));
-  if(quiet||document.hidden||!D||!me()?.onboarded||typing)return;
-  quiet=true;try{await load()}finally{quiet=false}
-}
-setInterval(refresh,30000);
-document.addEventListener('visibilitychange',refresh);
-load();
-</script>
-</body>
-</html>
+  D={f,books,comments,cheers,notes,ch:chData,days:r.data||[],people:new Map(p.data.map
