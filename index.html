@@ -444,6 +444,23 @@ button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-
 #hits .choice button[aria-pressed="true"]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 18%,var(--surface-2))}
 #hits .choice button.done-link{grid-column:1/-1;min-height:40px;font-size:.85rem;font-weight:500}
 #topAdd{min-height:44px;padding:.6rem 1.15rem;font-size:.95rem;font-weight:700;border-radius:999px;background:var(--mark);color:var(--bg);border:0}
+/* polish pass */
+.notif-strip{display:flex;align-items:center;gap:.75rem;text-align:left;min-height:52px}
+.notif-strip>span{white-space:nowrap;flex:none}
+.notif-strip>small{flex:1;min-width:0;font-size:.8rem;line-height:1.35;text-align:right}
+.item button.small,.item button.link,.solo-actions button,#logout{min-height:40px}
+.item button.small{padding-inline:.95rem;font-size:.85rem}
+.noimg{overflow-wrap:anywhere}.item .noimg{font-size:.65rem;line-height:1.2;overflow:hidden}
+.item button.quick{min-height:40px;margin:.5rem 0 0;padding:0 1.1rem;border-radius:999px;border:1px solid var(--mark);background:transparent;color:var(--mark);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.8rem 0;text-align:center}
+.stats strong{display:block;font-size:1.6rem}
+.dots{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin-bottom:.4rem}
+.dots i{aspect-ratio:1;border-radius:4px;background:var(--line)}.dots i.on{background:var(--mark)}
+.shelf-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:1.2rem 0 .4rem;padding:4px;border-radius:14px;background:var(--surface)}
+.shelf-tabs button{min-height:40px;margin:0;border:0;border-radius:11px;background:transparent;color:var(--muted);font-weight:600}
+.shelf-tabs button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink)}
+#view button:not(.dots *){min-height:40px!important}
+.tile .noimg{font-size:.6rem;line-height:1.2;padding:.35rem;box-sizing:border-box;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1200,7 +1217,7 @@ function groupedBooksForFeed(){
 function checkInCard(d){
   const who=D.people.get(d.user_id)||{username:'Someone'},mine=d.user_id===uid;
   const c=el('div',null,'item'),head=el('div',null,'row');
-  head.append(avatar(who),btn(mine?'You':who.username,()=>go(d.user_id),'link'),el('small',d.day));
+  head.append(avatar(who),btn(mine?'You':who.username,()=>go(d.user_id),'link'),el('small',d.day===new Date().toLocaleDateString('en-CA')?'today':new Date(d.day+'T12:00').toLocaleDateString()));
   const label=d.minutes!=null?`Read today · ${d.minutes} min`:'Read today';
   c.append(head,el('div',label,'meta-line'));
   return c;
@@ -1224,7 +1241,7 @@ function medalEventCard(m){
   const item=el('div',null,'item finished-pop');
   const head=el('div',null,'row');
   head.append(avatar(who),btn(m.user_id===uid?'You':who.username,()=>go(m.user_id),'link'),el('small',m.created_at?ago(m.created_at):m.earned_day||''));
-  item.append(head,el('div',`🏅 Earned ${m.icon||'🏅'} ${m.title}`,'meta-line'));
+  item.append(head,el('div',`Earned ${m.icon||'🏅'} ${m.title}`,'meta-line'));
   return item;
 }
 
@@ -1235,7 +1252,9 @@ function card(b){
   const state=b.status==='want'?'Wants to read':b.status==='done'?'Finished'+(b.rating?' · '+'★'.repeat(b.rating):''):'Reading · '+b.percent+'%';
   info.append(el('strong',b.title),el('div',b.author||'','author'));
   const meta=el('div',null,'meta-line');meta.append(el('span',state,'pill'));info.append(meta);
-  if(b.status==='reading'){const bar=el('progress');bar.max=100;bar.value=b.percent;info.append(bar)}
+  if(b.status==='reading'){const bar=el('progress');bar.max=100;bar.value=b.percent;info.append(bar);
+    if(b.user_id===uid){const quick=btn('+5%',async()=>{quick.disabled=true;const p=Math.min(100,b.percent+5);if(p===100)await finish(b);else await save(b,{percent:p});quick.disabled=false},'quick');info.append(quick)}
+  }
 
   const yours=D.books.find(x=>x.user_id===uid&&x.title===b.title);
   const notes=D.notes.filter(n=>n.book_id===b.id&&(mine||n.shared));
@@ -1358,6 +1377,19 @@ function friendCountFor(id){
   if(D.friendCounts&&D.friendCounts.has(id))return D.friendCounts.get(id);
   return D.f.filter(r=>r.status==='accepted'&&(r.requester_id===id||r.addressee_id===id)).length;
 }
+let shelf='reading';
+function monthCard(){
+  const key=d=>d.toLocaleDateString('en-CA'),month=key(new Date()).slice(0,7);
+  const mine=D.days.filter(d=>d.user_id===uid),read=new Set(mine.map(d=>d.day)),inMonth=mine.filter(d=>d.day.startsWith(month));
+  const finished=D.books.filter(b=>b.user_id===uid&&b.status==='done'&&b.finished_at&&key(new Date(b.finished_at)).startsWith(month)).length;
+  const box=el('div',null,'item'),stats=el('div',null,'stats'),dots=el('div',null,'dots');
+  for(const [n,label] of [[inMonth.length,'days read'],[inMonth.reduce((a,d)=>a+(d.minutes||0),0),'minutes'],[finished,'finished']]){
+    const c=el('div');c.append(el('strong',String(n)),el('small',label));stats.append(c);
+  }
+  for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const dot=el('i',null,read.has(key(d))?'on':'');dot.title=d.toLocaleDateString();dots.append(dot)}
+  box.append(el('strong','This month'),stats,dots,el('small','Last 4 weeks'));
+  return box;
+}
 function profileView(id){
   const who=D.people.get(id),mine=id===uid,books=D.books.filter(b=>b.user_id===id);
   const read=books.filter(b=>b.status==='done'&&new Date(b.finished_at).getFullYear()===new Date().getFullYear()).length;
@@ -1407,11 +1439,15 @@ function profileView(id){
     const soundBtn=btn(soundOn()?'Sound: On':'Sound: Off',toggleSound,'small ghost');
     editBox.hidden=!open.has('profile');
     editBox.append(profileForm(who,'Save',()=>{open.delete('profile');editBox.hidden=true;say('Saved.')}));
-    out.push(toggle,soundBtn,editBox,searchBox());
+    out.push(toggle,soundBtn,editBox,monthCard(),searchBox());
   }
-  for(const [s,t] of [['reading','Reading'],['want','To read'],['done','Finished']]){
-    const list=books.filter(b=>b.status===s);if(list.length)out.push(el('h2',t),...list.map(card));
+  const tabs=el('div',null,'shelf-tabs');
+  for(const [k,t] of [['reading','Reading'],['want','To read'],['done','Finished']]){
+    const tab=btn(`${t} ${books.filter(b=>b.status===k).length}`,()=>{shelf=k;render()},'');
+    tab.setAttribute('aria-pressed',shelf===k);tabs.append(tab);
   }
+  const list=books.filter(b=>b.status===shelf);
+  out.push(tabs,...(list.length?list.map(card):[el('p','Nothing on this shelf yet.','meta-line')]));
   return out;
 }
 function setActiveNav(){
@@ -1432,9 +1468,10 @@ function render(){
     v.replaceChildren(el('h2','Step 2 · Books'),searchBox(),...mine.map(b=>el('p','✓ '+b.title)),btn(mine.length?'Done':'Skip',()=>run(db.from('profiles').update({onboarded:true}).eq('id',uid))));return;
   }
   setActiveNav();
+  $('logout').hidden=view!==uid;
   renderNotifBar();
   if(view==='challenges')v.replaceChildren(...challengeView());
-  else if(view==='friends')v.replaceChildren(...friendsView());
+  else if(view==='friends')v.replaceChildren(el('h2','Friends'),...friendsView());
   else if(view!=='feed'&&D.people.has(view))v.replaceChildren(...profileView(view));
   else{
     const activity=[
