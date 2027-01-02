@@ -783,7 +783,7 @@ function card(b){
   const comments=D.comments.filter(x=>x.book_id===b.id);
 
   const actions=el('div',null,'card-actions');
-  const cheerBtn=btn('Cheer'+(cheers.length?' '+cheers.length:''),()=>run(cheered?db.from('cheers').delete().eq('book_id',b.id).eq('user_id',uid):db.from('cheers').insert({book_id:b.id})),'');
+  const cheerBtn=btn('🔥 Cheer'+(cheers.length?' '+cheers.length:''),()=>run(cheered?db.from('cheers').delete().eq('book_id',b.id).eq('user_id',uid):db.from('cheers').insert({book_id:b.id})),'');
   if(cheered)cheerBtn.classList.add('active-cheer');
   actions.append(cheerBtn);
 
