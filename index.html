@@ -346,6 +346,7 @@ progress::-moz-progress-bar{background:var(--mark)}
 .card-actions button.primary-cta{background:var(--mark);color:var(--bg)}
 .card-actions button.active-cheer{background:var(--mark-soft);color:var(--ink)}
 .drawer{margin-top:.58rem;padding:.75rem;background:var(--surface-2);border-radius:var(--radius-md)}
+.drawer button.ghost{background:var(--surface);border:1px solid var(--line)}
 .drawer p{margin:.35rem 0;font-size:.86rem}
 
 button.small{width:auto;display:inline-flex;align-items:center;gap:.3rem;padding:.42rem .85rem;margin:.45rem .35rem 0 0;font-size:.82rem}
@@ -1326,31 +1327,49 @@ function setBookDownloads(bookId,list){
   }catch{}
 }
 async function lookupPublicDownloads(title,author=''){
-  const q=encodeURIComponent(`${title} ${author}`.trim()),results=[];
+  const clean=s=>String(s||'').replace(/&/g,' and ').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+  const cTitle=clean(title),cAuthor=clean(author);
+  const q=encodeURIComponent(`${cTitle} ${cAuthor}`.trim());
+  const results=[];
+  const errors=[];
   try{
     const r=await fetch(`https://gutendex.com/books/?search=${q}`);
-    if(r.ok){
+    if(!r.ok)errors.push(`Gutenberg HTTP ${r.status}`);
+    else{
       const data=await r.json();
       for(const item of (data.results||[]).slice(0,3)){
         const f=item.formats||{};
-        if(f['application/epub+zip']&&isSafeDownloadUrl(f['application/epub+zip']))results.push({format:'epub',source:'Gutenberg',url:f['application/epub+zip']});
-        if(f['application/pdf']&&isSafeDownloadUrl(f['application/pdf']))results.push({format:'pdf',source:'Gutenberg',url:f['application/pdf']});
+        if(f['application/epub+zip']&&isSafeDownloadUrl(f['application/epub+zip']))
+          results.push({format:'epub',source:'Gutenberg',url:f['application/epub+zip']});
+        if(f['application/pdf']&&isSafeDownloadUrl(f['application/pdf']))
+          results.push({format:'pdf',source:'Gutenberg',url:f['application/pdf']});
       }
     }
-  }catch{}
+  }catch(e){
+    errors.push('Gutenberg unreachable');
+    console.warn('Gutendex error:',e);
+  }
   try{
-    const r=await fetch(`https://archive.org/advancedsearch.php?q=${q}&output=json&rows=3`);
-    if(r.ok){
+    const iaQ=encodeURIComponent(`title:("${cTitle}") AND mediatype:texts`);
+    const r=await fetch(`https://archive.org/advancedsearch.php?q=${iaQ}&fl[]=identifier&fl[]=title&rows=4&output=json`);
+    if(!r.ok)errors.push(`Archive.org HTTP ${r.status}`);
+    else{
       const docs=(await r.json()).response?.docs||[];
       for(const d of docs){
         if(!d.identifier)continue;
         const url=`https://archive.org/download/${encodeURIComponent(d.identifier)}`;
-        if(isSafeDownloadUrl(url))results.push({format:'pdf',source:'Archive.org',url});
+        if(isSafeDownloadUrl(url))
+          results.push({format:'pdf',source:'Archive.org',url});
       }
     }
-  }catch{}
+  }catch(e){
+    errors.push('Archive.org unreachable');
+    console.warn('Archive.org error:',e);
+  }
   const seen=new Set();
-  return results.filter(x=>isSafeDownloadUrl(x.url)&&!seen.has(x.url)&&seen.add(x.url));
+  const filtered=results.filter(x=>isSafeDownloadUrl(x.url)&&!seen.has(x.url)&&seen.add(x.url));
+  if(!filtered.length&&errors.length)say('Lookup issue: '+errors.join(', '));
+  return filtered;
 }
 function domainSettingsBox(){
   const box=el('div',null,'item');
