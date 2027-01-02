@@ -158,7 +158,7 @@ button.link:hover{color:var(--ink);opacity:1}
 
 nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;max-width:33rem;margin:0 auto;padding:.42rem .65rem calc(.42rem + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border-top:1px solid var(--line)}
 nav#nav[hidden]{display:none}
-nav#nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.24rem;margin:0;padding:.52rem .25rem;border-radius:14px;background:transparent;color:var(--muted);font-size:.74rem;font-weight:500;line-height:1.1;overflow:visible}
+nav#nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;margin:0;padding:.42rem .2rem .36rem;border-radius:14px;background:transparent;color:var(--muted);font-size:.7rem;font-weight:500;line-height:1.1;overflow:visible}
 nav#nav button svg{width:20px;height:20px;min-width:20px;min-height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
 nav#nav button.active{color:var(--mark);background:color-mix(in srgb,var(--mark) 16%,var(--surface-2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mark) 32%,transparent)}
 .badge{position:absolute;top:.22rem;right:.55rem;min-width:1.15rem;height:1.15rem;padding:0 .3rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--mark);color:var(--bg);font-size:.68rem;font-weight:700;line-height:1}
@@ -800,7 +800,7 @@ const CHALLENGE_PRESETS=[
   {title:'Buddy Check-In Pact',rule:'Both you and your buddy check in on 5 days.',horizon:'5 days',medal:'🔥',buddy:true},
   {title:'No-Phone Pages',rule:'Read 15+ minutes before bed without scrolling.',horizon:'Nightly',medal:'🌙',buddy:false},
   {title:'Short Story Sprint',rule:'Finish a book or novella under 200 pages.',horizon:'1 read',medal:'✨',buddy:false},
-  {title:'The More the Merrier',rule:'Invite a friend to a challenge or add a friend.',horizon:'Social',medal:'🎉',buddy:true}
+  {title:'The More the Merrier',rule:'Challenge a friend or add a friend.',horizon:'Social',medal:'🎉',buddy:true}
 ];
 
 function soloProgress(title,started){
@@ -889,18 +889,24 @@ async function launchSoloChallenge(title,preset){
   }
 }
 
-async function sendBuddyInvite(friendId,title){
+async function sendBuddyChallenges(friendIds,titles){
   if(inviteBusy)return;
-  const acceptedFriends=D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id);
-  if(!acceptedFriends.length||!friendId)return say('Add a friend first to challenge them.');
+  const accepted=new Set(D.f.filter(r=>r.status==='accepted').map(r=>r.requester_id===uid?r.addressee_id:r.requester_id));
+  const targets=[...new Set(friendIds)].filter(id=>accepted.has(id));
+  const picks=[...new Set(titles)].filter(Boolean);
+  if(!targets.length)return say('Add a friend first to challenge them.');
+  if(!picks.length)return say('Pick at least one challenge.');
   inviteBusy=true;
   render();
   try{
-    const ok=await run(db.from('challenges').insert({opponent_id:friendId,title}));
+    const rows=targets.flatMap(opponent_id=>picks.map(title=>({opponent_id,title})));
+    const ok=await run(db.from('challenges').insert(rows));
     if(ok){
       buddyPickerFor=null;
-      await db.from('challenge_events').insert({opponent_id:friendId,kind:'started',title});
-      say('Challenge sent.');
+      const events=targets.flatMap(opponent_id=>picks.map(title=>({opponent_id,kind:'started',title})));
+      const {error:evErr}=await db.from('challenge_events').insert(events);
+      if(evErr)say('Sent, but activity post failed: '+evErr.message);
+      else say(`Sent ${rows.length} challenge${rows.length===1?'':'s'}.`);
     }
   }finally{
     inviteBusy=false;
@@ -964,7 +970,8 @@ function challengeView(){
         const next=solo.map(x=>x.id===sc.id?{...x,completed:true,completed_at:today}:x);
         setSolo(next);
         await awardMedal(sc.title,preset?.medal||'🏅','solo');
-        await db.from('challenge_events').insert({kind:'completed',title:sc.title});
+        const {error:evErr}=await db.from('challenge_events').insert({actor_id:uid,kind:'completed',title:sc.title});
+        if(evErr)say('Activity post failed: '+evErr.message);
         render();
       },'primary-cta'));
     }
@@ -1052,16 +1059,27 @@ function challengeView(){
 
       if(buddyPickerFor===pr.title&&acceptedFriends.length){
         const picker=el('div',null,'buddy-picker');
-        const sel=field('Choose a friend','select');
-        for(const id of acceptedFriends){
-          const o=el('option',D.people.get(id)?.username||'Friend');
-          o.value=id;sel.append(o);
-        }
-        const sendBtn=btn(inviteBusy?'Sending…':'Send challenge',()=>sendBuddyInvite(sel.value,pr.title),'small primary-cta');
+        const friendChecks=acceptedFriends.map((id,idx)=>{
+          const lbl=el('label','row');lbl.style.gap='.45rem';lbl.style.marginTop='.25rem';
+          const cb=el('input');cb.type='checkbox';cb.value=id;cb.checked=idx===0;cb.style.width='auto';cb.style.marginTop='0';
+          lbl.append(cb,el('span',D.people.get(id)?.username||'Friend'));
+          return cb;
+        });
+        const titleChecks=CHALLENGE_PRESETS.filter(x=>x.buddy).map(x=>{
+          const lbl=el('label','row');lbl.style.gap='.45rem';lbl.style.marginTop='.25rem';
+          const cb=el('input');cb.type='checkbox';cb.value=x.title;cb.checked=x.title===pr.title;cb.style.width='auto';cb.style.marginTop='0';
+          lbl.append(cb,el('span',`${x.medal} ${x.title}`));
+          return cb;
+        });
+        const sendBtn=btn(inviteBusy?'Sending…':'Send selected',()=>{
+          const fIds=friendChecks.filter(c=>c.checked).map(c=>c.value);
+          const tList=titleChecks.filter(c=>c.checked).map(c=>c.value);
+          sendBuddyChallenges(fIds,tList);
+        },'small primary-cta');
         sendBtn.disabled=inviteBusy;
         picker.append(
-          el('label','Challenge friend'),
-          sel,
+          el('strong','Friends'),...friendChecks,
+          el('strong','Challenges'),...titleChecks,
           sendBtn,
           btn('Cancel',()=>{buddyPickerFor=null;render()},'small ghost')
         );
