@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">load()
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bookmercs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -527,7 +527,7 @@ function playChime(){
   }catch{}
 }
 
-async function {
+async function load(){
   const {data:{session}}=await db.auth.getSession();
   uid=session&&session.user.id;
   $('auth').hidden=!!uid;$('app').hidden=!uid;
@@ -564,7 +564,7 @@ async function {
 async function run(request){
   say('');const {error}=await request;
   if(error){say(error.code==='23505'?'Already done or taken.':error.message);return false}
-  await ;return true;
+  await load();return true;
 }
 const save=(b,changes)=>run(db.from('books').update({...changes,updated_at:now()}).eq('id',b.id));
 
@@ -1095,18 +1095,19 @@ $('auth').onsubmit=async e=>{
     ({error}=await db.auth.setSession(r.data));
   }
   if(error)return say(error.message);
-  $('password').value='';view='feed';;
+  $('password').value='';view='feed';load();
 };
-$('logout').onclick=async()=>{await db.auth.signOut();open.clear();};
+$('logout').onclick=async()=>{await db.auth.signOut();open.clear();load()};
 $('toFeed').onclick=()=>go('feed');$('toCh').onclick=()=>go('challenges');$('toFriends').onclick=()=>go('friends');$('toMe').onclick=()=>go(uid);
 async function refresh(){
   const typing=[...$('view').querySelectorAll('input:not([readonly]),textarea,select')].some(i=>i===document.activeElement||(i.type!=='number'&&i.tagName!=='SELECT'&&i.type!=='checkbox'&&i.value&&i.closest('.drawer')===null));
   if(quiet||document.hidden||!D||!me()?.onboarded||typing)return;
-  quiet=true;try{await }finally{quiet=false}
+  quiet=true;try{await load()}finally{quiet=false}
 }
 setInterval(refresh,30000);
 document.addEventListener('visibilitychange',refresh);
-;
+load();
 </script>
 </body>
 </html>
+```[cite: 3]
