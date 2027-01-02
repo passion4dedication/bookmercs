@@ -387,6 +387,10 @@ button.tile{
 
 .pop{position:fixed;top:40%;left:50%;font-size:2rem;pointer-events:none;z-index:40}
 .footer-actions{margin-top:2rem;text-align:center}
+/* comfortable touch targets */
+button.small,#hits .item button.small{min-height:44px;padding:.6rem 1.2rem;font-size:.95rem;border-radius:999px}
+#hits .item button.small{width:100%;margin:.6rem 0 0;justify-content:center;text-align:center;background:var(--ink);color:var(--bg);border:1px solid var(--ink);font-weight:600}
+#hits .item button.small+button.small{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
 </style>
 </head>
 <body>
